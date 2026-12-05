@@ -130,7 +130,10 @@
         const label = paused ? 'Reanudar' : 'Pausar';
         el('music-pause').setAttribute('aria-label', label);
         el('music-pause').setAttribute('title', label);
-        el('music-pause-icon').setAttribute('d', paused ? 'M7 4l14 8-14 8Z' : 'M6 5h4v14H6Zm8 0h4v14h-4Z');
+        // Un tema puede traer sus propios iconos (V-Saturn los dibuja en píxeles) en data-play/data-pause.
+        const pauseIcon = el('music-pause-icon');
+        const themed = pauseIcon.getAttribute(paused ? 'data-play' : 'data-pause');
+        pauseIcon.setAttribute('d', themed || (paused ? 'M7 4l14 8-14 8Z' : 'M6 5h4v14H6Zm8 0h4v14h-4Z'));
         syncIsland();
     }
     let islandHover = false;

@@ -818,14 +818,21 @@ test('status notices clear themselves after 8 s except the missing channel guida
 test('V-Saturn pocket theme follows the broadcast rules of the design skill', () => {
     const css = fs.readFileSync(__dirname + '/../overlay/vsaturn.css', 'utf8');
     const html = fs.readFileSync(__dirname + '/../overlay/vsaturn.html', 'utf8');
-    assert.match(html, /family=Geist\+Mono:[^"]*family=Pixelify\+Sans:[^"]*family=Press\+Start\+2P[^"]*display=block/);
+    assert.match(html, /family=Pixelify\+Sans:[^"]*family=Press\+Start\+2P[^"]*display=block/);
     assert.match(html, /data-theme="pocket"/);
+    // Todo es pixel art: solo fuentes de píxeles, sin degradados radiales, desenfoques, inclinaciones
+    // ni esquinas redondeadas, e iconos dibujados en una rejilla con bordes nítidos.
+    assert.doesNotMatch(html + css, /Geist/);
+    assert.doesNotMatch(css, /radial-gradient|skew/);
+    for (const [, blur] of css.matchAll(/-?\d+px -?\d+px (\d+)px rgb/g)) assert.equal(blur, '0', `sombra desenfocada ${blur}px`);
+    for (const svg of html.match(/<svg[^>]*>/g)) assert.match(svg, /shape-rendering="crispEdges"/, svg);
     assert.doesNotMatch(html + css, /VT323|Manrope|Inter\b|Roboto|Helvetica|Arial/);
     assert.match(css, /--safe-x: 96px;/);
     assert.match(css, /--safe-y: 48px;/);
     // Sin texto por debajo de 18 px, salvo el icono de la chispa (svg).
     for (const [, size] of css.matchAll(/font-size: ([^;]+);/g)) assert.ok(['18px', '20px', '24px', '30px', '48px'].includes(size), size);
-    for (const [, radius] of css.matchAll(/border-radius: ([^;]+);/g)) assert.ok(['var(--radius-plate)', 'var(--radius-inner)', 'var(--radius-outer)', '0', '2px', '4px', '9999px', 'inherit'].includes(radius), radius);
+    for (const [, radius] of css.matchAll(/border-radius: ([^;]+);/g)) assert.ok(['var(--radius-plate)', 'var(--radius-inner)', 'var(--radius-outer)', '0', 'inherit'].includes(radius), radius);
+    for (const [, radius] of css.matchAll(/--radius-[a-z]+: ([^;]+);/g)) assert.equal(radius, '0');
     // Placas casi opacas, sin color-mix ni propiedades sueltas de transformación (OBS antiguo).
     assert.match(css, /--surface-plate: rgb\(22 19 43 \/ 0\.96\);/);
     assert.doesNotMatch(css, /color-mix\(|^\s*(translate|rotate|scale):|feTurbulence|filter: blur/m);

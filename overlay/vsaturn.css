@@ -2,9 +2,12 @@
    Cada pieza es un aparato distinto con su propio color de carcasa y de pantalla LCD
    (naranja, menta, rosa, amarillo, celeste y violeta) sobre plástico índigo oscuro.
    Evoca el género de las mascotas virtuales sin copiar logos ni arte de ninguna marca.
+   Todo es pixel art sobre una rejilla de 4 px (--px): colores planos, esquinas escalonadas,
+   biseles y sombras duras sin desenfoque, iconos y sprites dibujados píxel a píxel y movimiento
+   por pasos. Nada de degradados suaves, curvas ni esquinas redondeadas.
    Lienzo transparente de 1920×1080; app.js lo escala al tamaño de salida.
    Toda la piel lee los tokens de abajo; la sección «Paleta por aparato» reparte los colores.
-   Reglas de emisión: placas casi opacas detrás de todo texto, trazos de 3 px, sin brillos difusos,
+   Reglas de emisión: placas casi opacas detrás de todo texto, trazos de 4 px, sin brillos difusos,
    nada por debajo de 18 px, solo transform y opacity en movimiento, zona segura de 96/48 px.
    Sin backdrop-filter: en OBS solo desenfocaría el lienzo transparente, nunca el juego. */
 
@@ -13,7 +16,7 @@
     /* Tipo: Press Start 2P solo a 24, 48 o 96 px (su rejilla de 8 px); Pixelify Sans para leer. */
     --font-display: 'Press Start 2P', 'Pixelify Sans', system-ui, sans-serif;
     --font-text: 'Pixelify Sans', system-ui, sans-serif;           /* chat, consejos, etiquetas */
-    --font-mono: 'Geist Mono', ui-monospace, monospace;            /* reloj y números */
+    --font-mono: 'Pixelify Sans', ui-monospace, monospace;         /* reloj y números, también en píxeles */
     --font-emoji: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji';
     --display-weight: 400;      /* la fuente pixel solo tiene un peso */
     --label-case: uppercase;
@@ -49,48 +52,54 @@
     --lcd-ghost: rgb(0 0 0 / 0.12);     /* segmentos apagados */
     --lcd-bezel: #0B0A18;
 
-    /* Materiales (skeuomorfismo). Texturas gruesas a propósito: el granulado fino se
-       convierte en bloques al comprimir el stream, así que puntos y rejillas son de 2 px o más. */
-    --plastic-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.09) 0, rgb(255 255 255 / 0.02) 35%, rgb(0 0 0 / 0.22) 100%);
-    --plastic-texture: radial-gradient(circle, rgb(255 255 255 / 0.05) 0 1.5px, transparent 2px) 0 0 / 6px 6px;
-    --bevel: inset 0 2px 0 rgb(255 255 255 / 0.16), inset 0 -4px 0 rgb(0 0 0 / 0.32);
-    --drop: 0 8px 12px rgb(0 0 0 / 0.35);
-    /* Tornillo de cabeza redonda, con reflejo arriba a la izquierda. */
-    --screw: radial-gradient(circle at 42% 38%, #F2EEFF 0 1px, #A9A2CF 1.5px 3px, #5B5486 3.5px 4.5px, #1A1733 5px 6px, transparent 6.5px);
+    /* Materiales en pixel art: todo es color plano con bordes duros sobre la rejilla de --px.
+       Nada de degradados suaves ni sombras desenfocadas; los volúmenes se hacen con biseles
+       de un píxel (luz arriba a la izquierda, sombra abajo a la derecha). */
+    --px: 4px;
+    --bevel: inset var(--px) var(--px) 0 rgb(255 255 255 / 0.10), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 rgb(0 0 0 / 0.30);
+    --drop: 0 calc(3 * var(--px)) 0 rgb(0 0 0 / 0.35);
+    /* Tornillo de 2×2 píxeles con un píxel de brillo arriba a la izquierda. */
     --screws:
-        var(--screw) left 6px top 6px / 14px 14px no-repeat,
-        var(--screw) right 6px top 6px / 14px 14px no-repeat,
-        var(--screw) left 6px bottom 6px / 14px 14px no-repeat,
-        var(--screw) right 6px bottom 6px / 14px 14px no-repeat;
-    /* Pantalla LCD: reflejo del vidrio en diagonal, matriz de píxeles apagados y hundimiento. */
-    --lcd-glass: linear-gradient(155deg, rgb(255 255 255 / 0.30) 0 16%, rgb(255 255 255 / 0.08) 16.5% 30%, transparent 30.5%);
+        linear-gradient(#F2EEFF 0 0) left 8px top 8px / 4px 4px no-repeat,
+        linear-gradient(#F2EEFF 0 0) right 12px top 8px / 4px 4px no-repeat,
+        linear-gradient(#F2EEFF 0 0) left 8px bottom 12px / 4px 4px no-repeat,
+        linear-gradient(#F2EEFF 0 0) right 12px bottom 12px / 4px 4px no-repeat,
+        linear-gradient(#5B5486 0 0) left 8px top 8px / 8px 8px no-repeat,
+        linear-gradient(#5B5486 0 0) right 8px top 8px / 8px 8px no-repeat,
+        linear-gradient(#5B5486 0 0) left 8px bottom 8px / 8px 8px no-repeat,
+        linear-gradient(#5B5486 0 0) right 8px bottom 8px / 8px 8px no-repeat;
+    /* Pantalla LCD: reflejo en forma de «L» de píxeles, matriz de píxeles apagados y hundimiento duro. */
+    --lcd-glass:
+        linear-gradient(rgb(255 255 255 / 0.40) 0 0) left 8px top 8px / 16px 4px no-repeat,
+        linear-gradient(rgb(255 255 255 / 0.40) 0 0) left 8px top 12px / 4px 8px no-repeat;
     --lcd-grid:
-        repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 6px),
-        repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 6px);
-    --lcd-depth: linear-gradient(180deg, rgb(0 0 0 / 0.16) 0, transparent 35%);
-    --lcd-recess: inset 0 4px 8px rgb(0 0 0 / 0.35), inset 0 0 0 2px var(--lcd-ghost);
-    --bezel-lip: 0 2px 0 5px rgb(255 255 255 / 0.10);
-    /* Botón abombado: brillo de cúpula arriba y sombra en la base. */
-    --dome: radial-gradient(circle at 35% 25%, rgb(255 255 255 / 0.45) 0 12%, rgb(255 255 255 / 0.10) 35%, transparent 55%),
-            linear-gradient(180deg, transparent 45%, rgb(0 0 0 / 0.22) 100%);
+        repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 4px),
+        repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 4px);
+    --lcd-recess: inset var(--px) var(--px) 0 rgb(0 0 0 / 0.22);
+    /* Círculo de píxeles: un polígono escalonado que sirve para cualquier tamaño. */
+    --pixel-round: polygon(30% 0, 70% 0, 70% 10%, 80% 10%, 80% 20%, 90% 20%, 90% 30%, 100% 30%, 100% 70%, 90% 70%, 90% 80%, 80% 80%, 80% 90%, 70% 90%, 70% 100%, 30% 100%, 30% 90%, 20% 90%, 20% 80%, 10% 80%, 10% 70%, 0 70%, 0 30%, 10% 30%, 10% 20%, 20% 20%, 20% 10%, 30% 10%);
 
-    /* Forma */
-    --stroke-width: 3px;
-    --radius-plate: 16px;
-    --radius-inner: 8px;
-    --radius-outer: 20px;
+    /* Forma: sin redondeos; las placas llevan esquinas escalonadas de un píxel. */
+    --stroke-width: var(--px);
+    --radius-plate: 0;
+    --radius-inner: 0;
+    --radius-outer: 0;
     --plate-padding: 16px;
     --glow: 0 0 0 transparent;  /* sin brillo: la carcasa es plástico mate */
     --glow-2: 0 0 0 transparent;
-    --shadow-plate: 0 4px 0 var(--plastic-shade), var(--drop);
+    --shadow-plate: 0 calc(2 * var(--px)) 0 var(--plastic-shade), var(--drop);
     --focus-ring: var(--accent-2);
 
-    /* Movimiento: el LCD se enciende por pasos y el resto cae con el canto del plástico */
-    --ease-enter: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --ease-exit: cubic-bezier(0.64, 0, 0.78, 0);
+    /* Movimiento por pasos, como los fotogramas de un sprite: nada se desliza suave. */
+    --ease-enter: steps(6, end);
+    --ease-exit: steps(4, end);
     --dur-enter: 450ms;
     --dur-exit: 250ms;
     --dur-flicker: 240ms;
+    /* El notch se mueve fluido: los píxeles se dibujan duros, pero abrirlo, cerrarlo y recogerlo
+       no va a saltos. Sin rebote, para que no se pase de largo. */
+    --ease-notch: cubic-bezier(0.32, 0.72, 0, 1);
+    --dur-notch: 500ms;
     --enter-y: 16px;
 
     /* Zonas del lienzo */
@@ -109,7 +118,7 @@
 #hud {
     --accent: var(--c-orange); --accent-2: var(--c-yellow);
     --stroke: var(--c-orange); --plastic-shade: var(--c-orange-shade);
-    --shadow-plate: 0 4px 0 var(--c-orange-shade), var(--drop); --focus-ring: var(--c-yellow);
+    --shadow-plate: 0 8px 0 var(--c-orange-shade), var(--drop); --focus-ring: var(--c-yellow);
     --lcd-bg: #FF9A3C; --lcd-ink: #2A1606; --lcd-dim: #5C300C;
 }
 /* El reloj es una pantallita amarilla aparte. */
@@ -119,18 +128,18 @@
 #media-widget {
     --accent: var(--c-mint); --accent-2: var(--c-pink);
     --stroke: var(--c-mint); --plastic-shade: var(--c-mint-shade);
-    --shadow-plate: 0 4px 0 var(--c-mint-shade), var(--drop); --focus-ring: var(--c-pink);
+    --shadow-plate: 0 8px 0 var(--c-mint-shade), var(--drop); --focus-ring: var(--c-pink);
     --lcd-bg: #8FF5C8; --lcd-ink: #0B2A1E; --lcd-dim: #24533F;
 }
 .topbar-panel, #connection-status {
     --accent: var(--c-sky); --accent-2: var(--c-yellow);
     --stroke: var(--c-sky); --plastic-shade: var(--c-sky-shade);
-    --shadow-plate: 0 4px 0 var(--c-sky-shade), var(--drop); --focus-ring: var(--c-yellow);
+    --shadow-plate: 0 8px 0 var(--c-sky-shade), var(--drop); --focus-ring: var(--c-yellow);
 }
 #bingo-widget {
     --accent: var(--c-violet); --accent-2: var(--c-yellow);
     --stroke: var(--c-violet); --plastic-shade: var(--c-violet-shade);
-    --shadow-plate: 0 4px 0 var(--c-violet-shade), var(--drop); --focus-ring: var(--c-yellow);
+    --shadow-plate: 0 8px 0 var(--c-violet-shade), var(--drop); --focus-ring: var(--c-yellow);
     --lcd-bg: #C9B6FF; --lcd-ink: #1E1240; --lcd-dim: #4A3A80;
 }
 /* La bola del bingo sale en una pantalla amarilla. */
@@ -141,61 +150,61 @@
 #alert-box {
     --accent: var(--c-sky); --accent-2: var(--c-yellow);
     --stroke: var(--c-sky); --plastic-shade: var(--c-sky-shade);
-    --shadow-plate: 0 4px 0 var(--c-sky-shade), var(--drop); --focus-ring: var(--c-yellow);
+    --shadow-plate: 0 8px 0 var(--c-sky-shade), var(--drop); --focus-ring: var(--c-yellow);
     --lcd-bg: #8FD3FF; --lcd-ink: #062238; --lcd-dim: #1E4D6E;
 }
 #alert-box[data-type="follow"] {
     --accent: var(--c-mint); --accent-2: var(--c-yellow);
     --stroke: var(--c-mint); --plastic-shade: var(--c-mint-shade);
-    --shadow-plate: 0 4px 0 var(--c-mint-shade), var(--drop); --focus-ring: var(--c-yellow);
+    --shadow-plate: 0 8px 0 var(--c-mint-shade), var(--drop); --focus-ring: var(--c-yellow);
     --lcd-bg: #8FF5C8; --lcd-ink: #0B2A1E; --lcd-dim: #24533F;
 }
 #alert-box[data-type="sub"] {
     --accent: var(--c-pink); --accent-2: var(--c-yellow);
     --stroke: var(--c-pink); --plastic-shade: var(--c-pink-shade);
-    --shadow-plate: 0 4px 0 var(--c-pink-shade), var(--drop); --focus-ring: var(--c-yellow);
+    --shadow-plate: 0 8px 0 var(--c-pink-shade), var(--drop); --focus-ring: var(--c-yellow);
     --lcd-bg: #FF9CC8; --lcd-ink: #3A0A20; --lcd-dim: #6E1F44;
 }
 #alert-box[data-type="giftsub"] {
     --accent: var(--c-yellow); --accent-2: var(--c-pink);
     --stroke: var(--c-yellow); --plastic-shade: var(--c-yellow-shade);
-    --shadow-plate: 0 4px 0 var(--c-yellow-shade), var(--drop); --focus-ring: var(--c-pink);
+    --shadow-plate: 0 8px 0 var(--c-yellow-shade), var(--drop); --focus-ring: var(--c-pink);
     --lcd-bg: #FFE066; --lcd-ink: #2E2200; --lcd-dim: #5E4A00;
 }
 /* Chat: cada usuario conserva un color (data-hue lo calcula app.js a partir del nombre). */
 .msg {
-    --stroke: var(--stroke-soft); --shadow-plate: 0 4px 0 var(--lcd-bezel), var(--drop); --accent-2: var(--c-yellow);
+    --stroke: var(--stroke-soft); --shadow-plate: 0 8px 0 var(--lcd-bezel), var(--drop); --accent-2: var(--c-yellow);
 }
 .msg[data-hue="0"] {
-    --stroke: var(--c-orange); --shadow-plate: 0 4px 0 var(--c-orange-shade), var(--drop); --accent-2: var(--c-orange);
+    --stroke: var(--c-orange); --shadow-plate: 0 8px 0 var(--c-orange-shade), var(--drop); --accent-2: var(--c-orange);
 }
 .msg[data-hue="1"] {
-    --stroke: var(--c-mint); --shadow-plate: 0 4px 0 var(--c-mint-shade), var(--drop); --accent-2: var(--c-mint);
+    --stroke: var(--c-mint); --shadow-plate: 0 8px 0 var(--c-mint-shade), var(--drop); --accent-2: var(--c-mint);
 }
 .msg[data-hue="2"] {
-    --stroke: var(--c-pink); --shadow-plate: 0 4px 0 var(--c-pink-shade), var(--drop); --accent-2: var(--c-pink);
+    --stroke: var(--c-pink); --shadow-plate: 0 8px 0 var(--c-pink-shade), var(--drop); --accent-2: var(--c-pink);
 }
 .msg[data-hue="3"] {
-    --stroke: var(--c-sky); --shadow-plate: 0 4px 0 var(--c-sky-shade), var(--drop); --accent-2: var(--c-sky);
+    --stroke: var(--c-sky); --shadow-plate: 0 8px 0 var(--c-sky-shade), var(--drop); --accent-2: var(--c-sky);
 }
 .msg[data-hue="4"] {
-    --stroke: var(--c-violet); --shadow-plate: 0 4px 0 var(--c-violet-shade), var(--drop); --accent-2: var(--c-violet);
+    --stroke: var(--c-violet); --shadow-plate: 0 8px 0 var(--c-violet-shade), var(--drop); --accent-2: var(--c-violet);
 }
 .msg.text-only {
-    --stroke: var(--stroke-soft); --shadow-plate: 0 4px 0 var(--lcd-bezel), var(--drop);
+    --stroke: var(--stroke-soft); --shadow-plate: 0 8px 0 var(--lcd-bezel), var(--drop);
 }
 /* Consejos: cada uno con su color de etiqueta y de comando. */
 .tip:nth-child(1) {
     --accent: var(--c-yellow); --accent-2: var(--c-mint);
-    --stroke: var(--c-mint); --shadow-plate: 0 4px 0 var(--c-mint-shade), var(--drop);
+    --stroke: var(--c-mint); --shadow-plate: 0 8px 0 var(--c-mint-shade), var(--drop);
 }
 .tip:nth-child(2) {
     --accent: var(--c-sky); --accent-2: var(--c-pink);
-    --stroke: var(--c-pink); --shadow-plate: 0 4px 0 var(--c-pink-shade), var(--drop);
+    --stroke: var(--c-pink); --shadow-plate: 0 8px 0 var(--c-pink-shade), var(--drop);
 }
 .tip:nth-child(3) {
     --accent: var(--c-mint); --accent-2: var(--c-violet);
-    --stroke: var(--c-violet); --shadow-plate: 0 4px 0 var(--c-violet-shade), var(--drop);
+    --stroke: var(--c-violet); --shadow-plate: 0 8px 0 var(--c-violet-shade), var(--drop);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--stroke-soft) transparent; }
@@ -216,7 +225,7 @@ button { font: inherit; cursor: pointer; }
 button:disabled { cursor: default; opacity: .4; }
 [hidden] { display: none !important; }
 button:focus-visible, input:focus-visible {
-    outline: 3px solid var(--focus-ring);
+    outline: var(--px) solid var(--focus-ring);
     outline-offset: 4px;
 }
 
@@ -230,19 +239,20 @@ html.preview body {
 html.fonts-loading main { visibility: hidden; }
 html.fonts-loading main * { animation-play-state: paused !important; }
 
-/* ── Placas ── */
+/* ── Placas ──
+   Borde de un píxel hecho con cuatro sombras desplazadas: deja las esquinas vacías, que es
+   como se dibuja una caja redondeada en pixel art. Debajo, la sombra dura del canto. */
 #hud.system-topbar, .topbar-panel, .msg, #media-widget, #bingo-widget, #alert-box, .tip, #connection-status {
-    background: var(--plastic-sheen), var(--plastic-texture), var(--surface-plate);
+    background: var(--surface-plate);
     border-radius: var(--radius-plate);
-    box-shadow: var(--bevel), 0 0 0 var(--stroke-width) var(--stroke), var(--glow), var(--shadow-plate);
+    box-shadow: var(--bevel),
+        0 calc(-1 * var(--px)) 0 var(--stroke), 0 var(--px) 0 var(--stroke),
+        calc(-1 * var(--px)) 0 0 var(--stroke), var(--px) 0 0 var(--stroke),
+        var(--shadow-plate);
 }
 /* Los aparatos grandes llevan un tornillo en cada esquina. */
 #media-widget, #bingo-widget {
-    background: var(--screws), var(--plastic-sheen), var(--plastic-texture), var(--surface-plate);
-}
-/* Placas secundarias, que están siempre en pantalla: trazo suave y sin brillo. */
-.msg, .tip {
-    box-shadow: var(--bevel), 0 0 0 var(--stroke-width) var(--stroke), var(--shadow-plate);
+    background: var(--screws), var(--surface-plate);
 }
 .label {
     font-size: 18px;
@@ -266,13 +276,12 @@ html.fonts-loading main * { animation-play-state: paused !important; }
     padding: 16px 24px 16px 16px;
     z-index: 50;
     transform: translateX(-50%);
-    transition: transform var(--dur-enter) var(--ease-enter);
-    animation: notch-in var(--dur-enter) var(--ease-enter) backwards, flicker var(--dur-flicker) steps(1, end) backwards;
+    transition: transform var(--dur-notch) var(--ease-notch);
+    animation: notch-in var(--dur-notch) var(--ease-notch) backwards, flicker var(--dur-flicker) steps(1, end) backwards;
 }
 /* Recogida tras unos segundos sin cambios: solo asoma un borde de 12 px arriba. */
 #hud.system-topbar.tucked {
     transform: translate(-50%, calc(-100% - var(--safe-y) + 12px));
-    transition: transform var(--dur-enter) var(--ease-exit);
 }
 .topbar-start {
     display: flex;
@@ -291,14 +300,14 @@ html.fonts-loading main * { animation-play-state: paused !important; }
     padding: 4px;
     border-radius: var(--radius-inner);
     /* Ventana LCD con su bisel oscuro: el avatar vive dentro de la pantalla. */
-    background: var(--lcd-glass), var(--lcd-grid), var(--lcd-depth), var(--lcd-bg);
-    box-shadow: var(--lcd-recess), 0 0 0 4px var(--lcd-bezel), var(--bezel-lip);
+    background: var(--lcd-glass), var(--lcd-grid), var(--lcd-bg);
+    box-shadow: var(--lcd-recess), 0 0 0 var(--px) var(--lcd-bezel);
 }
 .channel-avatar {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    border-radius: 4px;
+    border-radius: 0;
     background: var(--lcd-bg);
     image-rendering: pixelated;
 }
@@ -328,9 +337,8 @@ html.fonts-loading main * { animation-play-state: paused !important; }
     content: "";
     width: 8px;
     height: 8px;
-    border-radius: 9999px;
+    border-radius: 0;
     background: var(--accent);
-    box-shadow: var(--glow);
     animation: led-breathe 4000ms var(--ease-enter) infinite;
 }
 .topbar-clock { white-space: nowrap; }
@@ -338,10 +346,10 @@ html.fonts-loading main * { animation-play-state: paused !important; }
 .desktop-clock {
     display: inline-block;
     padding: 0 8px;
-    border-radius: 4px;
-    background: var(--lcd-depth), var(--lcd-bg);
+    border-radius: 0;
+    background: var(--lcd-bg);
     color: var(--lcd-ink);
-    box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.3), 0 0 0 2px var(--lcd-bezel), 0 2px 0 3px rgb(255 255 255 / 0.10);
+    box-shadow: var(--lcd-recess), 0 0 0 var(--px) var(--lcd-bezel);
     font-family: var(--font-mono);
     font-size: 18px;
     line-height: 28px;
@@ -357,7 +365,7 @@ html.fonts-loading main * { animation-play-state: paused !important; }
     opacity: 0;
     overflow: hidden;
     pointer-events: none;
-    transition: opacity var(--dur-exit) var(--ease-exit), max-width var(--dur-enter) var(--ease-enter) var(--dur-exit);
+    transition: opacity 200ms var(--ease-notch), max-width var(--dur-notch) var(--ease-notch) 80ms;
 }
 #hud.dynamic-island .island-clip {
     display: flex;
@@ -372,15 +380,33 @@ html.fonts-loading main * { animation-play-state: paused !important; }
     max-width: 1100px;
     opacity: 1;
     pointer-events: auto;
-    transition: max-width var(--dur-enter) var(--ease-enter), opacity var(--dur-enter) var(--ease-enter) var(--dur-exit);
+    transition: max-width var(--dur-notch) var(--ease-notch), opacity 300ms var(--ease-notch) 120ms;
 }
-/* Divisor entre grupos: una regla de 2 px dentro de la placa. */
-.pad-rule { flex: 0 0 auto; width: 2px; height: 32px; background: var(--stroke-soft); }
+/* Donde el navegador sabe animar hasta el ancho real del contenido, el notch crece y se encoge
+   justo lo que mide, sin el tramo muerto de animar hasta 1100 px. */
+@supports (interpolate-size: allow-keywords) {
+    #hud.dynamic-island { interpolate-size: allow-keywords; }
+    #hud.dynamic-island[data-island="bingo"] .island-slot[data-slot="bingo"],
+    #hud.dynamic-island[data-island="music"] .island-slot[data-slot="music"],
+    #hud.dynamic-island[data-island="open"] .island-slot { max-width: max-content; }
+}
+/* Divisor entre grupos: una columna de píxeles dentro de la placa. */
+.pad-rule { flex: 0 0 auto; width: var(--px); height: 32px; background: var(--stroke-soft); }
 .aero-control-cluster { display: flex; align-items: center; flex: 0 0 auto; gap: 8px; }
 #music-transport, .transport-row { display: flex; align-items: center; gap: 8px; }
 
-/* Teclas de la barra: botones redondos de plástico. Apagados en gris de carcasa, encendidos en naranja. */
+/* Teclas de la barra: botones de píxel. Contorno oscuro con las esquinas escalonadas, bisel de un
+   píxel (luz arriba a la izquierda, sombra a la derecha) y, dentro del contorno, un canto de dos
+   píxeles en el tono oscuro del color. Al pulsar el canto baja a un píxel y la cara se hunde.
+   Apagados en gris de carcasa, encendidos en el color del aparato. Cada estado solo cambia los
+   colores de --key-*; la forma es la misma en todos. */
 .topbar-button, .music-anchor {
+    --key-face: var(--surface-raised);
+    --key-ink: var(--text-muted);
+    --key-outline: var(--lcd-bezel);
+    --key-depth: #15122A;
+    --key-lift: calc(2 * var(--px));
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -388,17 +414,24 @@ html.fonts-loading main * { animation-play-state: paused !important; }
     flex-shrink: 0;
     height: 56px;
     border: 0;
-    border-radius: 9999px;
-    background: var(--surface-raised);
-    color: var(--text-muted);
-    box-shadow: 0 0 0 var(--stroke-width) var(--stroke-soft), 0 4px 0 var(--lcd-bezel);
-    transition: transform 300ms var(--ease-enter), opacity 300ms var(--ease-enter);
+    border-radius: 0;
+    background: var(--key-face);
+    color: var(--key-ink);
+    padding-bottom: var(--key-lift);  /* el icono queda centrado en la cara, no en el canto */
+    box-shadow:
+        inset 0 calc(-1 * var(--key-lift)) 0 var(--key-depth),
+        inset var(--px) var(--px) 0 rgb(255 255 255 / 0.22),
+        inset calc(-1 * var(--px)) 0 0 rgb(0 0 0 / 0.18),
+        0 calc(-1 * var(--px)) 0 var(--key-outline), 0 var(--px) 0 var(--key-outline),
+        calc(-1 * var(--px)) 0 0 var(--key-outline), var(--px) 0 0 var(--key-outline);
+    transition: transform 120ms steps(2, end), opacity 120ms steps(2, end);
 }
 .aero-icon-button { width: 56px; }
-.aero-icon-button svg, .aero-app-orb svg { width: 24px; height: 24px; fill: currentColor; }
+/* Iconos de píxel: rejilla de 12 (o 9) a 24 (o 18) px, dos píxeles de pantalla por píxel. */
+.aero-icon-button svg, .aero-app-orb svg { width: 24px; height: 24px; fill: currentColor; shape-rendering: crispEdges; }
 .aero-app-orb { display: inline-grid; place-items: center; width: 24px; height: 24px; }
 .music-anchor {
-    padding: 8px 16px 8px 12px;
+    padding: 0 16px var(--key-lift) 12px;
     font-size: 18px;
     line-height: 28px;
     font-weight: 600;
@@ -406,63 +439,60 @@ html.fonts-loading main * { animation-play-state: paused !important; }
     letter-spacing: var(--label-tracking);
 }
 .topbar-button[aria-pressed="true"], .topbar-button[aria-expanded="true"], .music-anchor[aria-pressed="true"] {
-    background: var(--accent);
-    color: var(--on-accent);
-    box-shadow: 0 4px 0 var(--plastic-shade);
+    --key-face: var(--accent);
+    --key-ink: var(--on-accent);
+    --key-depth: var(--plastic-shade);
 }
 .music-anchor[data-playing="true"] {
-    background: var(--accent-2);
-    color: var(--on-accent);
-    box-shadow: 0 4px 0 #9A6F00;
+    --key-face: var(--accent-2);
+    --key-ink: var(--on-accent);
+    --key-depth: var(--c-yellow-shade);
 }
-.topbar-button:hover:not(:disabled), .music-anchor:hover { transform: translateY(-2px); }
-/* Cúpula de plástico encima de cada botón (también sobre el icono, como un botón real). */
-.topbar-button, .music-anchor { position: relative; }
-.topbar-button::after, .music-anchor::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--dome);
-    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.30), inset 0 -3px 0 rgb(0 0 0 / 0.20);
-    pointer-events: none;
-}
-/* Al pulsar, el botón se hunde sobre su canto. */
-.topbar-button:active:not(:disabled), .music-anchor:active { transform: translateY(4px); box-shadow: 0 0 0 var(--plastic-shade); }
+/* Al pasar el ratón el contorno se enciende en el segundo color del aparato. */
+.topbar-button:hover:not(:disabled), .music-anchor:hover { --key-outline: var(--accent-2); }
+/* Al pulsar, el canto baja a un píxel: la cara y el icono se hunden dentro del contorno. */
+.topbar-button:active:not(:disabled), .music-anchor:active { --key-lift: var(--px); }
 
-/* CD: gira despacio (una vuelta cada 4 s) solo mientras suena y fuera del modo ligero. */
+/* CD de píxeles (10×10 píxeles de 4 px). Gira a saltos de un cuarto de vuelta, que conserva la
+   rejilla: el destello blanco es lo que se ve dar vueltas. Solo mientras suena y fuera del modo ligero. */
 .vinyl-record {
     position: relative;
     width: 40px;
     height: 40px;
-    border-radius: 9999px;
-    background:
-        radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.25) 0 10%, transparent 40%),
-        repeating-radial-gradient(circle, var(--surface-raised) 0 2px, #100E22 2px 4px);
-    box-shadow: inset 0 0 0 var(--stroke-width) var(--accent);
-    animation: disc-spin 4000ms linear infinite paused;
+    animation: disc-spin 2000ms steps(4, end) infinite paused;
 }
 .vinyl-record::before {
     content: "";
     position: absolute;
-    top: 6px;
-    left: 18px;
+    top: 0;
+    left: 0;
     width: 4px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--accent);
-}
-.vinyl-record::after {
-    content: "";
-    position: absolute;
-    inset: 14px;
-    border-radius: 9999px;
-    background: var(--accent-2);
+    height: 4px;
+    box-shadow:
+        12px 0px 0 var(--accent), 16px 0px 0 var(--accent), 20px 0px 0 var(--accent), 24px 0px 0 var(--accent),
+        8px 4px 0 var(--accent), 12px 4px 0 #100E22, 16px 4px 0 #100E22, 20px 4px 0 #100E22,
+        24px 4px 0 #100E22, 28px 4px 0 var(--accent), 4px 8px 0 var(--accent), 8px 8px 0 #100E22,
+        12px 8px 0 var(--surface-raised), 16px 8px 0 #F7F4FF, 20px 8px 0 #100E22, 24px 8px 0 var(--surface-raised),
+        28px 8px 0 #100E22, 32px 8px 0 var(--accent), 0px 12px 0 var(--accent), 4px 12px 0 #100E22,
+        8px 12px 0 var(--surface-raised), 12px 12px 0 #100E22, 16px 12px 0 #100E22, 20px 12px 0 #100E22,
+        24px 12px 0 #100E22, 28px 12px 0 var(--surface-raised), 32px 12px 0 #100E22, 36px 12px 0 var(--accent),
+        0px 16px 0 var(--accent), 4px 16px 0 #100E22, 8px 16px 0 #100E22, 12px 16px 0 #100E22,
+        16px 16px 0 var(--accent-2), 20px 16px 0 var(--accent-2), 24px 16px 0 #100E22, 28px 16px 0 #100E22,
+        32px 16px 0 #100E22, 36px 16px 0 var(--accent), 0px 20px 0 var(--accent), 4px 20px 0 #100E22,
+        8px 20px 0 #100E22, 12px 20px 0 #100E22, 16px 20px 0 var(--accent-2), 20px 20px 0 var(--accent-2),
+        24px 20px 0 #100E22, 28px 20px 0 #100E22, 32px 20px 0 #100E22, 36px 20px 0 var(--accent),
+        0px 24px 0 var(--accent), 4px 24px 0 #100E22, 8px 24px 0 var(--surface-raised), 12px 24px 0 #100E22,
+        16px 24px 0 #100E22, 20px 24px 0 #100E22, 24px 24px 0 #100E22, 28px 24px 0 var(--surface-raised),
+        32px 24px 0 #100E22, 36px 24px 0 var(--accent), 4px 28px 0 var(--accent), 8px 28px 0 #100E22,
+        12px 28px 0 var(--surface-raised), 16px 28px 0 #100E22, 20px 28px 0 #100E22, 24px 28px 0 var(--surface-raised),
+        28px 28px 0 #100E22, 32px 28px 0 var(--accent), 8px 32px 0 var(--accent), 12px 32px 0 #100E22,
+        16px 32px 0 #100E22, 20px 32px 0 #100E22, 24px 32px 0 #100E22, 28px 32px 0 var(--accent),
+        12px 36px 0 var(--accent), 16px 36px 0 var(--accent), 20px 36px 0 var(--accent), 24px 36px 0 var(--accent);
 }
 .music-transport[data-state="playing"] .vinyl-record { animation-play-state: running; }
 /* Barras de nivel quietas: indican que suena, sin un bucle rápido junto al juego. */
-.music-bars, .equalizer { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
-.music-bars i, .equalizer i { width: 4px; height: 16px; border-radius: 2px; background: var(--accent-2); }
+.music-bars, .equalizer { display: inline-flex; align-items: flex-end; gap: 4px; height: 16px; }
+.music-bars i, .equalizer i { width: 4px; height: 16px; border-radius: 0; background: var(--accent-2); }
 .music-bars i:nth-child(2), .equalizer i:nth-child(2) { height: 8px; }
 .music-bars i:nth-child(1) { background: var(--c-pink); }
 .music-bars i:nth-child(2) { background: var(--c-mint); }
@@ -499,7 +529,12 @@ html.fonts-loading main * { animation-play-state: paused !important; }
 .topbar-panel-body label { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
 .topbar-panel-body output { color: var(--accent); font-family: var(--font-mono); font-weight: 600; }
 .topbar-panel-body small { display: block; color: var(--text-muted); font-size: 18px; line-height: 28px; }
-#music-volume, #tts-volume { width: 100%; margin: 12px 0 16px; accent-color: var(--accent); cursor: pointer; }
+/* Deslizadores de píxel: riel hundido y mando cuadrado con bisel. */
+#music-volume, #tts-volume { width: 100%; height: 24px; margin: 12px 0 16px; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+#music-volume::-webkit-slider-runnable-track, #tts-volume::-webkit-slider-runnable-track { height: 8px; background: var(--surface-raised); box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0 / 0.35), 0 0 0 var(--px) var(--lcd-bezel); }
+#music-volume::-moz-range-track, #tts-volume::-moz-range-track { height: 8px; background: var(--surface-raised); box-shadow: inset var(--px) var(--px) 0 rgb(0 0 0 / 0.35), 0 0 0 var(--px) var(--lcd-bezel); }
+#music-volume::-webkit-slider-thumb, #tts-volume::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 24px; margin-top: -8px; border: 0; border-radius: 0; background: var(--accent); box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--plastic-shade), 0 0 0 var(--px) var(--lcd-bezel); }
+#music-volume::-moz-range-thumb, #tts-volume::-moz-range-thumb { width: 16px; height: 24px; border: 0; border-radius: 0; background: var(--accent); box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--plastic-shade), 0 0 0 var(--px) var(--lcd-bezel); }
 #queue-list { padding-left: 48px; overflow-wrap: anywhere; }
 #queue-list li { padding: 8px 0; box-shadow: inset 0 calc(-1 * var(--stroke-width)) 0 var(--stroke-soft); }
 #queue-list li:last-child { box-shadow: none; }
@@ -524,7 +559,7 @@ body.no-chat #chat-widget { display: none; }
     justify-content: flex-end;
     gap: 12px;
     max-height: var(--chat-max);
-    padding: 4px;
+    padding: 4px 4px 12px;  /* sitio para el borde y el canto de píxel de cada mensaje */
     overflow: hidden;
 }
 /* Nombre y mensaje en el mismo renglón; dos líneas como máximo. */
@@ -590,7 +625,7 @@ body.bingo-active #media-widget { opacity: 0; visibility: hidden; pointer-events
     background: var(--c-orange);
     box-shadow: 12px 0 0 var(--c-yellow), 24px 0 0 var(--c-mint), 36px 0 0 var(--c-sky), 48px 0 0 var(--c-pink);
 }
-.deck-led { width: 8px; height: 8px; border-radius: 9999px; background: var(--stroke-soft); }
+.deck-led { width: 8px; height: 8px; border-radius: 0; background: var(--stroke-soft); }
 #media-widget[data-state="playing"] .deck-led { background: var(--accent-2); }
 #video-container {
     position: relative;
@@ -599,9 +634,9 @@ body.bingo-active #media-widget { opacity: 0; visibility: hidden; pointer-events
     overflow: hidden;
     border-radius: var(--radius-inner);
     background: var(--surface-scene);
-    box-shadow: 0 0 0 4px var(--lcd-bezel), 0 0 0 7px var(--stroke-soft);
+    box-shadow: 0 0 0 4px var(--lcd-bezel), 0 0 0 8px var(--stroke-soft);
 }
-#media-widget[data-state="playing"] #video-container { box-shadow: 0 0 0 4px var(--lcd-bezel), 0 0 0 7px var(--accent); }
+#media-widget[data-state="playing"] #video-container { box-shadow: 0 0 0 4px var(--lcd-bezel), 0 0 0 8px var(--accent); }
 #youtube-player, #direct-video { width: 100%; height: 100%; display: block; }
 #youtube-player iframe { width: 100%; height: 100%; border: 0; }
 #direct-video { display: none; object-fit: contain; }
@@ -615,9 +650,9 @@ body.bingo-active #media-widget { opacity: 0; visibility: hidden; pointer-events
     min-width: 0;
     padding: 12px 16px;
     border-radius: var(--radius-inner);
-    background: var(--lcd-glass), var(--lcd-grid), var(--lcd-depth), var(--lcd-bg);
+    background: var(--lcd-glass), var(--lcd-grid), var(--lcd-bg);
     color: var(--lcd-ink);
-    box-shadow: var(--lcd-recess), 0 0 0 4px var(--lcd-bezel), var(--bezel-lip);
+    box-shadow: var(--lcd-recess), 0 0 0 var(--px) var(--lcd-bezel);
 }
 .deck-lcd > :not(.deck-pet) { grid-column: 2; }
 .media-label { display: inline-flex; align-items: center; gap: 8px; color: var(--lcd-dim); }
@@ -690,7 +725,7 @@ body.lite #media-widget .deck-pet { animation: none; }
 #video-title.scrolling { text-overflow: clip; }
 .title-inner { display: inline-block; }
 /* Desplazamiento lento del título: es información, así que sigue en modo ligero. */
-.title-inner.marquee { animation: title-marquee 24s var(--ease-enter) infinite alternate; }
+.title-inner.marquee { animation: title-marquee 24s steps(240, end) infinite alternate; }
 .deck-requester { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .deck-requester[hidden] { display: none; }
 .deck-requester .requester-label { flex-shrink: 0; color: var(--lcd-dim); }
@@ -709,7 +744,7 @@ body.lite #media-widget .deck-pet { animation: none; }
     align-self: flex-start;
     margin-top: 4px;
     padding: 0 8px;
-    border-radius: 2px;
+    border-radius: 0;
     background: var(--lcd-ink);
     color: var(--lcd-bg);
     font-size: 18px;
@@ -717,10 +752,10 @@ body.lite #media-widget .deck-pet { animation: none; }
     font-weight: 600;
 }
 .deck-keys { display: flex; justify-content: center; gap: 12px; }
-.deck-keys .face-button { width: 56px; height: 56px; background: var(--accent); color: var(--on-accent); box-shadow: 0 4px 0 var(--plastic-shade); }
-.deck-keys .face-button svg { width: 24px; height: 24px; fill: currentColor; }
-.deck-keys .face-button:hover:not(:disabled) { box-shadow: 0 0 0 var(--stroke-width) var(--accent-2), 0 4px 0 var(--plastic-shade); }
-/* Pausa queda encendida mientras la música está en pausa. */
+/* Teclas de juguete de píxel: la misma forma que las de la barra, cada una de un color. */
+.deck-keys .face-button { width: 56px; height: 56px; --key-face: var(--accent); --key-ink: var(--on-accent); --key-depth: var(--plastic-shade); }
+.deck-keys .face-button svg { width: 24px; height: 24px; fill: currentColor; shape-rendering: crispEdges; }
+.deck-keys .face-button:hover:not(:disabled) { --key-outline: var(--text); }
 /* Teclas de juguete, cada una de un color. */
 #music-prev { --accent: var(--c-sky); --plastic-shade: var(--c-sky-shade); }
 #music-restart { --accent: var(--c-violet); --plastic-shade: var(--c-violet-shade); }
@@ -728,7 +763,7 @@ body.lite #media-widget .deck-pet { animation: none; }
 #music-stop { --accent: var(--c-orange); --plastic-shade: var(--c-orange-shade); }
 #music-next { --accent: var(--c-yellow); --plastic-shade: var(--c-yellow-shade); }
 /* Pausa se queda hundida mientras la música está en pausa. */
-#media-widget[data-state="paused"] #music-pause:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--stroke-width) var(--text); }
+#media-widget[data-state="paused"] #music-pause:not(:disabled) { --key-lift: var(--px); --key-outline: var(--text); }
 
 /* ── Bingo: tablero centrado mientras dura la partida ── */
 #bingo-widget {
@@ -757,24 +792,25 @@ body.lite #media-widget .deck-pet { animation: none; }
 .bingo-content { padding: 24px; }
 .bingo-draw { display: flex; align-items: center; gap: 32px; }
 .bingo-drum { position: relative; display: grid; place-items: center; width: 176px; height: 176px; flex: 0 0 176px; }
-.bingo-drum > i { position: absolute; inset: 0; border-radius: 9999px; }
-.bingo-drum > i:nth-child(1) { background: radial-gradient(circle at 50% 35%, #342D63, var(--surface-raised) 60%, #15122A); box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.14), inset 0 -6px 10px rgb(0 0 0 / 0.45), 0 0 0 var(--stroke-width) var(--accent), var(--drop); }
-.bingo-drum > i:nth-child(2) { inset: 12px; border: var(--stroke-width) dashed var(--accent-2); animation: bingo-cage 1600ms var(--ease-enter) infinite alternate; }
-.bingo-drum > i:nth-child(3) { display: none; }
+/* Bombo de píxeles: tres círculos escalonados apilados (canto, interior oscuro y aro de la bola). */
+.bingo-drum > i { position: absolute; inset: 0; clip-path: var(--pixel-round); }
+.bingo-drum > i:nth-child(1) { background: var(--accent); }
+.bingo-drum > i:nth-child(2) { inset: 8px; background: linear-gradient(rgb(255 255 255 / 0.12) 0 0) left 40px top 16px / 32px 8px no-repeat, var(--surface-raised); }
+.bingo-drum > i:nth-child(3) { inset: 24px; background: var(--accent-2); }
 #bingo-ball {
     z-index: 1;
     display: grid;
     place-items: center;
     width: 120px;
     height: 120px;
-    border-radius: 9999px;
-    /* Bola de verdad: reflejo arriba y sombra hacia el borde inferior. */
+    /* Bola de píxeles: reflejo en dos bloques arriba a la izquierda y sombra dura abajo. */
+    clip-path: var(--pixel-round);
     background:
-        radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.75) 0 9%, rgb(255 255 255 / 0.15) 22%, transparent 40%),
-        radial-gradient(circle at 50% 42%, transparent 52%, rgb(0 0 0 / 0.30) 100%),
+        linear-gradient(rgb(255 255 255 / 0.70) 0 0) left 28px top 16px / 16px 8px no-repeat,
+        linear-gradient(rgb(255 255 255 / 0.70) 0 0) left 20px top 24px / 8px 8px no-repeat,
         var(--lcd-bg);
     color: var(--lcd-ink);
-    box-shadow: 0 0 0 4px var(--lcd-bezel), 0 0 0 7px var(--accent-2), 0 8px 12px rgb(0 0 0 / 0.4);
+    box-shadow: inset 0 -12px 0 rgb(0 0 0 / 0.18);
     font-family: var(--font-display);
     font-size: 24px;
     line-height: 32px;
@@ -794,7 +830,7 @@ body.lite #media-widget .deck-pet { animation: none; }
 #bingo-participants {
     align-self: flex-start;
     padding: 0 8px;
-    border-radius: 2px;
+    border-radius: 0;
     background: var(--accent);
     color: var(--on-accent);
     font-size: 18px;
@@ -836,7 +872,7 @@ body.lite #media-widget .deck-pet { animation: none; }
 .bingo-board-row:nth-child(5) { --row: var(--c-yellow); }
 .bingo-board-row b { color: var(--row, var(--accent)); }
 .bingo-board-row .called { background: var(--row, var(--accent)); color: var(--on-accent); box-shadow: none; font-weight: 600; }
-.bingo-board-row .latest { background: var(--text); color: var(--on-accent); box-shadow: 0 0 0 var(--stroke-width) var(--row, var(--accent-2)); transform: scale(1.15); }
+.bingo-board-row .latest { background: var(--text); color: var(--on-accent); box-shadow: 0 0 0 var(--stroke-width) var(--row, var(--accent-2)); }
 #bingo-widget[data-phase="won"] #bingo-board,
 #bingo-widget[data-phase="won"] #bingo-history { display: none; }
 #bingo-winning-card {
@@ -851,7 +887,7 @@ body.lite #media-widget .deck-pet { animation: none; }
     text-align: center;
 }
 #bingo-winning-card b { color: var(--accent); font-family: var(--font-display); font-size: 24px; line-height: 32px; font-weight: var(--display-weight); }
-#bingo-winning-card span { padding: 8px 0; border-radius: 2px; background: var(--surface-plate-solid); font-family: var(--font-mono); font-size: 24px; line-height: 32px; font-weight: 600; }
+#bingo-winning-card span { padding: 8px 0; border-radius: 0; background: var(--surface-plate-solid); font-family: var(--font-mono); font-size: 24px; line-height: 32px; font-weight: 600; }
 #bingo-winning-card .winning { background: var(--accent-2); color: var(--on-accent); }
 /* Las letras del cartón ganador llevan el color de su fila del tablero. */
 #bingo-winning-card b:nth-child(1) { color: var(--c-orange); }
@@ -878,8 +914,11 @@ body.lite #media-widget .deck-pet { animation: none; }
     pointer-events: none;
     z-index: 80;
     /* Opaca: queda encima de la barra y del bingo, que no deben transparentarse. */
-    background: var(--screws), var(--plastic-sheen), var(--plastic-texture), var(--surface-plate-solid);
-    box-shadow: var(--bevel), 0 0 0 var(--stroke-width) var(--alert-key), var(--alert-glow), var(--shadow-plate);
+    background: var(--screws), var(--surface-plate-solid);
+    box-shadow: var(--bevel),
+        0 calc(-1 * var(--px)) 0 var(--alert-key), 0 var(--px) 0 var(--alert-key),
+        calc(-1 * var(--px)) 0 0 var(--alert-key), var(--px) 0 0 var(--alert-key),
+        var(--shadow-plate);
     opacity: 0;
     transform: translate(-50%, calc(-1 * var(--enter-y)));
     transition: opacity var(--dur-exit) var(--ease-exit), transform var(--dur-exit) var(--ease-exit);
@@ -900,13 +939,13 @@ body.bingo-active #alert-box { top: var(--safe-y); }
     height: 96px;
     padding: 4px;
     border-radius: var(--radius-inner);
-    background: var(--lcd-glass), var(--lcd-grid), var(--lcd-depth), var(--lcd-bg);
-    box-shadow: var(--lcd-recess), 0 0 0 4px var(--lcd-bezel), 0 0 0 7px var(--alert-key);
+    background: var(--lcd-glass), var(--lcd-grid), var(--lcd-bg);
+    box-shadow: var(--lcd-recess), 0 0 0 var(--px) var(--lcd-bezel), 0 0 0 calc(2 * var(--px)) var(--alert-key);
     transform: scale(.9);
     transition: transform var(--dur-enter) var(--ease-enter);
 }
 #alert-box.show .alert-disc { transform: none; }
-.alert-art { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 4px; background: var(--lcd-bg); image-rendering: pixelated; }
+.alert-art { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; background: var(--lcd-bg); image-rendering: pixelated; }
 .alert-header {
     grid-column: 2;
     justify-self: start;
@@ -915,7 +954,7 @@ body.bingo-active #alert-box { top: var(--safe-y); }
     align-items: center;
     gap: 8px;
     padding: 0 8px;
-    border-radius: 2px;
+    border-radius: 0;
     background: var(--alert-key);
     color: var(--on-accent);
     font-size: 18px;
@@ -925,7 +964,7 @@ body.bingo-active #alert-box { top: var(--safe-y); }
     letter-spacing: var(--label-tracking);
 }
 .alert-spark { display: inline-grid; place-items: center; width: 18px; height: 18px; }
-.alert-spark svg { width: 18px; height: 18px; fill: currentColor; }
+.alert-spark svg { width: 18px; height: 18px; fill: currentColor; shape-rendering: crispEdges; }
 .alert-body {
     grid-column: 2;
     align-self: start;
@@ -966,7 +1005,7 @@ body:not(.lite) .tip.current { animation: plate-in var(--dur-enter) var(--ease-e
 .tip-label {
     flex: 0 0 auto;
     padding: 2px 8px;
-    border-radius: 2px;
+    border-radius: 0;
     background: var(--accent-2);
     color: var(--on-accent);
     font-size: 18px;
@@ -1015,7 +1054,6 @@ body:not(.lite) .tip.current { animation: plate-in var(--dur-enter) var(--ease-e
     60% { opacity: 1; transform: translateY(4px) scale(1.04); }
     100% { opacity: 1; transform: none; }
 }
-@keyframes bingo-cage { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
 @keyframes led-breathe { 50% { opacity: .35; } }
 @keyframes disc-spin { to { transform: rotate(360deg); } }
 @keyframes title-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
@@ -1049,7 +1087,7 @@ html.motion-reduced *, html.motion-reduced *::before, html.motion-reduced *::aft
     width: 120px;
     background: rgb(255 138 31 / 0.16);
     opacity: 0;
-    transform: translateX(-160px) skewX(-20deg);
+    transform: translateX(-160px);
     pointer-events: none;
 }
 /* Línea de escaneo que baja por la barra cada 6 s (ambiente). */
@@ -1110,16 +1148,18 @@ body.lite #hud:not(.tucked) .disc-lid::before { animation: bracket-in 600ms var(
     position: absolute;
     inset: 4px;
     z-index: 2;
-    border-radius: 4px;
+    border-radius: 0;
     background: var(--lcd-glass);
-    box-shadow: inset 0 4px 8px rgb(0 0 0 / 0.30);
+    box-shadow: var(--lcd-recess);
     pointer-events: none;
 }
 .fx-ring {
     position: absolute;
     inset: 0;
     border-radius: var(--radius-plate);
-    box-shadow: 0 0 0 var(--stroke-width) var(--alert-key, var(--accent));
+    box-shadow:
+        0 calc(-1 * var(--px)) 0 var(--alert-key, var(--accent)), 0 var(--px) 0 var(--alert-key, var(--accent)),
+        calc(-1 * var(--px)) 0 0 var(--alert-key, var(--accent)), var(--px) 0 0 var(--alert-key, var(--accent));
     opacity: 0;
     pointer-events: none;
 }
@@ -1171,7 +1211,7 @@ body.lite #hud:not(.tucked) .disc-lid::before { animation: bracket-in 600ms var(
 #media-widget[data-shown="true"] .fx-sweep { animation: sweep 900ms var(--ease-enter) 200ms both; }
 #media-widget[data-shown="true"][data-track="1"] .fx-sweep { animation-name: sweep-b; }
 /* Título nuevo: sube en la pantalla antes de empezar a desplazarse. */
-.title-inner.marquee { animation: rise-in 500ms var(--ease-enter) backwards, title-marquee 24s var(--ease-enter) 2s infinite alternate; }
+.title-inner.marquee { animation: rise-in 500ms var(--ease-enter) backwards, title-marquee 24s steps(240, end) 2s infinite alternate; }
 #video-requester { display: inline-block; }
 #media-widget[data-track="0"] #video-requester { animation: chip-in 500ms var(--ease-enter) 200ms both; }
 #media-widget[data-track="1"] #video-requester { animation: chip-in-b 500ms var(--ease-enter) 200ms both; }
@@ -1187,7 +1227,9 @@ body.lite #hud:not(.tucked) .disc-lid::before { animation: bracket-in 600ms var(
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: 0 0 0 var(--stroke-width) var(--accent-2), 0 0 0 8px rgb(255 210 63 / 0.25);
+    box-shadow:
+        0 calc(-2 * var(--px)) 0 var(--accent-2), 0 calc(2 * var(--px)) 0 var(--accent-2),
+        calc(-2 * var(--px)) 0 0 var(--accent-2), calc(2 * var(--px)) 0 0 var(--accent-2);
     opacity: 0;
     pointer-events: none;
 }
@@ -1233,14 +1275,14 @@ body.lite #hud:not(.tucked) .disc-lid::before { animation: bracket-in 600ms var(
 body.lite .fx-scan, body.lite .fx-breathe { animation: none !important; }
 
 @keyframes sweep {
-    0% { opacity: 0; transform: translateX(-160px) skewX(-20deg); }
+    0% { opacity: 0; transform: translateX(-160px); }
     15% { opacity: 1; }
-    100% { opacity: 0; transform: translateX(1100px) skewX(-20deg); }
+    100% { opacity: 0; transform: translateX(1100px); }
 }
 @keyframes sweep-b {
-    0% { opacity: 0; transform: translateX(-160px) skewX(-20deg); }
+    0% { opacity: 0; transform: translateX(-160px); }
     15% { opacity: 1; }
-    100% { opacity: 0; transform: translateX(1100px) skewX(-20deg); }
+    100% { opacity: 0; transform: translateX(1100px); }
 }
 @keyframes scan-down {
     0% { opacity: 0; transform: translateY(0); }
@@ -1259,8 +1301,8 @@ body.lite .fx-scan, body.lite .fx-breathe { animation: none !important; }
 @keyframes chip-in-b { from { opacity: 0; transform: translateX(-12px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes disc-pop {
-    0% { opacity: 0; transform: scale(.5) rotate(-12deg); }
-    60% { opacity: 1; transform: scale(1.08) rotate(2deg); }
+    0% { opacity: 0; transform: scale(.5); }
+    60% { opacity: 1; transform: scale(1.08); }
     100% { opacity: 1; transform: none; }
 }
 @keyframes ring-out {
@@ -1268,8 +1310,8 @@ body.lite .fx-scan, body.lite .fx-breathe { animation: none !important; }
     100% { opacity: 0; transform: scale(1.9); }
 }
 @keyframes spark {
-    0% { opacity: 1; transform: rotate(var(--a, 0deg)) translateX(var(--s, 8px)) scale(1); }
-    100% { opacity: 0; transform: rotate(var(--a, 0deg)) translateX(var(--d, 88px)) scale(.2); }
+    0% { opacity: 1; transform: rotate(var(--a, 0deg)) translateX(var(--s, 8px)) rotate(calc(-1 * var(--a, 0deg))); }
+    100% { opacity: 0; transform: rotate(var(--a, 0deg)) translateX(var(--d, 88px)) rotate(calc(-1 * var(--a, 0deg))) scale(.5); }
 }
 @keyframes eq-a {
     0%, 12%, 24%, 36%, 48%, 60%, 72%, 100% { transform: scaleY(1); }
@@ -1281,7 +1323,7 @@ body.lite .fx-scan, body.lite .fx-breathe { animation: none !important; }
 }
 @keyframes breathe { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes ball-drop {
-    0% { opacity: 0; transform: translateY(-72px) rotate(-200deg) scale(.4); }
+    0% { opacity: 0; transform: translateY(-72px) scale(.4); }
     55% { opacity: 1; transform: translateY(6px) rotate(8deg) scale(1.08, .92); }
     78% { opacity: 1; transform: translateY(-4px) scale(.97, 1.03); }
     100% { opacity: 1; transform: none; }
@@ -1289,7 +1331,7 @@ body.lite .fx-scan, body.lite .fx-breathe { animation: none !important; }
 @keyframes cell-pop {
     0% { transform: scale(.6); }
     60% { transform: scale(1.3); }
-    100% { transform: scale(1.15); }
+    100% { transform: none; }
 }
 @keyframes status-in {
     0% { opacity: 0; transform: scale(.8); }

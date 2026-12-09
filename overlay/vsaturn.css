@@ -79,7 +79,7 @@
     --safe-y: 48px;
     --rail-h: 112px;
     --below-rail: calc(var(--safe-y) + var(--rail-h) + 16px);
-    --yt-w: 384px;
+    --yt-w: 400px;
     --chat-w: 440px;
     --chat-max: 400px;
 }
@@ -565,11 +565,11 @@ body.no-chat #chat-widget { display: none; }
 /* Usuario baneado con !ban: texto plano y apagado. */
 .msg.text-only .msg-user, .msg.text-only .msg-text { color: var(--text-muted); }
 
-/* ── Reproductor: arriba a la derecha, alineado con la barra ── */
+/* El reproductor queda pegado a la esquina superior para liberar el área de juego. */
 #media-widget {
     position: absolute;
-    top: var(--safe-y);
-    right: var(--safe-x);
+    top: 20px;
+    right: 20px;
     width: var(--yt-w);
     z-index: 45;
     display: flex;
@@ -618,8 +618,7 @@ body.bingo-active #media-widget { opacity: 0; visibility: hidden; pointer-events
 /* Pantalla LCD: fondo naranja iluminado, tinta marrón y bisel oscuro alrededor. */
 .media-info.deck-lcd {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
     row-gap: 4px;
     align-items: center;
     min-width: 0;
@@ -629,25 +628,33 @@ body.bingo-active #media-widget { opacity: 0; visibility: hidden; pointer-events
     color: var(--lcd-ink);
     box-shadow: var(--lcd-recess), 0 0 0 var(--px) var(--lcd-bezel);
 }
-.deck-lcd > :not(.deck-pet) { grid-column: 2; }
 .media-label { display: inline-flex; align-items: center; gap: 8px; color: var(--lcd-dim); }
 .deck-lcd .equalizer i { border-radius: 0; background: var(--lcd-ink); }
 .deck-lcd .equalizer i:nth-child(2) { background: var(--c-pink-shade); }
 .deck-lcd .equalizer i:nth-child(3) { background: var(--c-sky-shade); }
 
-/* Estegosaurio del reproductor. */
+.deck-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
 .deck-pet {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-    width: 72px;
-    height: 66px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 104px;
+    height: 96px;
+    background: #f4d995;
+    box-shadow: inset 0 -8px 0 #c59c63, inset 0 4px 0 #ffedbc;
+}
+.deck-pet::before {
+    content: "";
+    width: 96px;
+    height: 88px;
     background: url("/vsaturn-stego.svg") center / contain no-repeat;
     image-rendering: pixelated;
 }
-/* Con música la mascota da un saltito cada 4 s; sin música duerme tenue. */
-#media-widget[data-state="playing"] .deck-pet { animation: pet-hop 4000ms steps(1, end) infinite; }
-#media-widget[data-state="idle"] .deck-pet { opacity: .35; }
-body.lite #media-widget .deck-pet { animation: none; }
+body:not(.lite) #media-widget[data-state="playing"] .deck-pet::before { animation: pet-hop 4000ms steps(1, end) infinite; }
 #video-title {
     overflow: hidden;
     white-space: nowrap;
@@ -685,9 +692,9 @@ body.lite #media-widget .deck-pet { animation: none; }
     line-height: 28px;
     font-weight: 600;
 }
-.deck-keys { display: flex; justify-content: center; gap: 12px; }
+.deck-keys { display: flex; justify-content: center; gap: 8px; }
 /* Teclas de juguete de píxel: la misma forma que las de la barra, cada una de un color. */
-.deck-keys .face-button { width: 56px; height: 56px; --key-face: var(--accent); --key-ink: var(--on-accent); --key-depth: var(--plastic-shade); }
+.deck-keys .face-button { width: 44px; height: 44px; --key-face: var(--accent); --key-ink: var(--on-accent); --key-depth: var(--plastic-shade); }
 .deck-keys .face-button svg { width: 24px; height: 24px; fill: currentColor; shape-rendering: crispEdges; }
 .deck-keys .face-button:hover:not(:disabled) { --key-outline: var(--text); }
 /* Teclas de juguete, cada una de un color. */

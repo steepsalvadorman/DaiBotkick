@@ -10,7 +10,7 @@
     <!-- display=block: en el stream nunca se ve un fotograma con la letra de reserva. -->
     <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Press+Start+2P&display=block" rel="stylesheet">
     <script src="/sio.js"></script>
-    <link rel="stylesheet" href="/vsaturn.css?v=dos-horizon">
+    <link rel="stylesheet" href="/vsaturn.css?v=dos-corner">
     <link rel="stylesheet" href="/lights.css">
     <link rel="stylesheet" href="/meteors.css">
     <script>
@@ -121,8 +121,6 @@
             <video id="direct-video" autoplay></video>
         </div>
         <div class="media-info deck-lcd">
-            <!-- Estegosaurio del reproductor. -->
-            <span class="deck-pet" aria-hidden="true"></span>
             <div class="media-label label"><span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Ahora suena</div>
             <div id="video-title">---</div>
             <div id="topbar-requester" class="deck-requester" hidden>
@@ -131,12 +129,15 @@
             </div>
             <span id="queue-indicator"></span>
         </div>
+        <div class="deck-controls">
+        <span class="deck-pet" aria-hidden="true"></span>
         <div class="deck-keys" role="group" aria-label="Reproducción musical">
             <button id="music-prev" class="topbar-button face-button" type="button" disabled aria-label="Canción anterior" title="Canción anterior"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 1h2v1h-2zM6 1h1v1h-1zM11 1h1v1h-1zM0 2h2v1h-2zM5 2h2v1h-2zM10 2h2v1h-2zM0 3h2v1h-2zM4 3h3v1h-3zM9 3h3v1h-3zM0 4h2v1h-2zM3 4h4v1h-4zM8 4h4v1h-4zM0 5h12v1h-12zM0 6h12v1h-12zM0 7h2v1h-2zM3 7h4v1h-4zM8 7h4v1h-4zM0 8h2v1h-2zM4 8h3v1h-3zM9 8h3v1h-3zM0 9h2v1h-2zM5 9h2v1h-2zM10 9h2v1h-2zM0 10h2v1h-2zM6 10h1v1h-1zM11 10h1v1h-1z"/></svg></button>
             <button id="music-restart" class="topbar-button face-button" type="button" disabled aria-label="Reiniciar canción" title="Reiniciar canción"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 1h1v1h-1zM5 1h4v1h-4zM1 2h2v1h-2zM4 2h6v1h-6zM0 3h6v1h-6zM8 3h3v1h-3zM0 4h5v1h-5zM9 4h2v1h-2zM9 5h2v1h-2zM0 6h2v1h-2zM9 6h2v1h-2zM0 7h2v1h-2zM9 7h2v1h-2zM1 8h2v1h-2zM8 8h2v1h-2zM1 9h8v1h-8zM3 10h5v1h-5z"/></svg></button>
             <button id="music-pause" class="topbar-button face-button" type="button" disabled aria-label="Pausar" title="Pausar"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path id="music-pause-icon" d="M2 1h3v1h-3zM7 1h3v1h-3zM2 2h3v1h-3zM7 2h3v1h-3zM2 3h3v1h-3zM7 3h3v1h-3zM2 4h3v1h-3zM7 4h3v1h-3zM2 5h3v1h-3zM7 5h3v1h-3zM2 6h3v1h-3zM7 6h3v1h-3zM2 7h3v1h-3zM7 7h3v1h-3zM2 8h3v1h-3zM7 8h3v1h-3zM2 9h3v1h-3zM7 9h3v1h-3zM2 10h3v1h-3zM7 10h3v1h-3z" data-pause="M2 1h3v1h-3zM7 1h3v1h-3zM2 2h3v1h-3zM7 2h3v1h-3zM2 3h3v1h-3zM7 3h3v1h-3zM2 4h3v1h-3zM7 4h3v1h-3zM2 5h3v1h-3zM7 5h3v1h-3zM2 6h3v1h-3zM7 6h3v1h-3zM2 7h3v1h-3zM7 7h3v1h-3zM2 8h3v1h-3zM7 8h3v1h-3zM2 9h3v1h-3zM7 9h3v1h-3zM2 10h3v1h-3zM7 10h3v1h-3z" data-play="M3 1h2v1h-2zM3 2h3v1h-3zM3 3h5v1h-5zM3 4h6v1h-6zM3 5h8v1h-8zM3 6h8v1h-8zM3 7h6v1h-6zM3 8h5v1h-5zM3 9h3v1h-3zM3 10h2v1h-2z"/></svg></button>
             <button id="music-stop" class="topbar-button face-button" type="button" disabled aria-label="Detener" title="Detener"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 2h8v1h-8zM2 3h8v1h-8zM2 4h8v1h-8zM2 5h8v1h-8zM2 6h8v1h-8zM2 7h8v1h-8zM2 8h8v1h-8zM2 9h8v1h-8z"/></svg></button>
             <button id="music-next" class="topbar-button face-button" type="button" disabled aria-label="Siguiente canción" title="Siguiente canción"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 1h1v1h-1zM5 1h1v1h-1zM10 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM10 2h2v1h-2zM0 3h3v1h-3zM5 3h3v1h-3zM10 3h2v1h-2zM0 4h4v1h-4zM5 4h4v1h-4zM10 4h2v1h-2zM0 5h12v1h-12zM0 6h12v1h-12zM0 7h4v1h-4zM5 7h4v1h-4zM10 7h2v1h-2zM0 8h3v1h-3zM5 8h3v1h-3zM10 8h2v1h-2zM0 9h2v1h-2zM5 9h2v1h-2zM10 9h2v1h-2zM0 10h1v1h-1zM5 10h1v1h-1zM10 10h2v1h-2z"/></svg></button>
+        </div>
         </div>
     </section>
 

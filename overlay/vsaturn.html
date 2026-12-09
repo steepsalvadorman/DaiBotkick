@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="pocket">
+<html lang="es" data-theme="dos">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,11 +10,11 @@
     <!-- display=block: en el stream nunca se ve un fotograma con la letra de reserva. -->
     <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Press+Start+2P&display=block" rel="stylesheet">
     <script src="/sio.js"></script>
-    <link rel="stylesheet" href="/vsaturn.css?v=pocket-pixel">
+    <link rel="stylesheet" href="/vsaturn.css?v=dos-horizon">
     <link rel="stylesheet" href="/lights.css">
     <link rel="stylesheet" href="/meteors.css">
     <script>
-        // ?preview=1 dibuja un fondo claro y oscuro de prueba; ?motion=reduced calma el overlay.
+        // ?preview=1 muestra un damero detrás del horizonte transparente; ?motion=reduced calma el overlay.
         // Las piezas esperan a las fuentes (como mucho 3 s) antes de su primera entrada.
         (function () {
             var root = document.documentElement, query = new URLSearchParams(location.search);
@@ -114,15 +114,15 @@
         <span class="fx-breathe" aria-hidden="true"></span>
         <div class="deck-head">
             <span class="deck-led" aria-hidden="true"></span>
-            <span class="deck-brand label">dai·play</span>
+            <span class="deck-brand label">DAI.FM</span>
         </div>
         <div id="video-container">
             <div id="youtube-player"></div>
             <video id="direct-video" autoplay></video>
         </div>
         <div class="media-info deck-lcd">
-            <!-- Mascota pixelada original que vive en la pantalla LCD. -->
-            <span class="deck-pet" aria-hidden="true"><i></i></span>
+            <!-- Estegosaurio del reproductor. -->
+            <span class="deck-pet" aria-hidden="true"></span>
             <div class="media-label label"><span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Ahora suena</div>
             <div id="video-title">---</div>
             <div id="topbar-requester" class="deck-requester" hidden>

@@ -815,11 +815,11 @@ test('status notices clear themselves after 8 s except the missing channel guida
     assert.match(missing.context.document.body.children[0].textContent, /Falta el canal/);
     assert.equal(missing.timers.size, 0);
 });
-test('V-Saturn pocket theme follows the broadcast rules of the design skill', () => {
+test('V-Saturn DOS theme follows the broadcast rules of the design skill', () => {
     const css = fs.readFileSync(__dirname + '/../overlay/vsaturn.css', 'utf8');
     const html = fs.readFileSync(__dirname + '/../overlay/vsaturn.html', 'utf8');
     assert.match(html, /family=Pixelify\+Sans:[^"]*family=Press\+Start\+2P[^"]*display=block/);
-    assert.match(html, /data-theme="pocket"/);
+    assert.match(html, /data-theme="dos"/);
     // Todo es pixel art: solo fuentes de píxeles, sin degradados radiales, desenfoques, inclinaciones
     // ni esquinas redondeadas, e iconos dibujados en una rejilla con bordes nítidos.
     assert.doesNotMatch(html + css, /Geist/);
@@ -834,7 +834,7 @@ test('V-Saturn pocket theme follows the broadcast rules of the design skill', ()
     for (const [, radius] of css.matchAll(/border-radius: ([^;]+);/g)) assert.ok(['var(--radius-plate)', 'var(--radius-inner)', 'var(--radius-outer)', '0', 'inherit'].includes(radius), radius);
     for (const [, radius] of css.matchAll(/--radius-[a-z]+: ([^;]+);/g)) assert.equal(radius, '0');
     // Placas casi opacas, sin color-mix ni propiedades sueltas de transformación (OBS antiguo).
-    assert.match(css, /--surface-plate: rgb\(22 19 43 \/ 0\.96\);/);
+    assert.match(css, /--surface-plate: rgb\(34 29 34 \/ 0\.96\);/);
     assert.doesNotMatch(css, /color-mix\(|^\s*(translate|rotate|scale):|feTurbulence|filter: blur/m);
     // Solo transform y opacity se animan en las keyframes.
     for (const match of css.matchAll(/@keyframes [\w-]+ \{/g)) {

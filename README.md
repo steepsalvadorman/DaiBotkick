@@ -49,11 +49,11 @@ Todos los paneles comparten una sola inclinación (`--tilt`, −4°), sin rotaci
 
 El chat usa viñetas oscuras con acentos alternados, las alertas un panel de impacto y el bingo una bola amarilla con ráfagas radiales y las 75 casillas. Al ganar, el cartón verificado sustituye el tablero y el historial para no tapar el chat. Las animaciones y transiciones se desactivan con movimiento reducido; en ese modo se muestra solo el primer consejo, sin superponer los consejos rotativos.
 
-### Tema alternativo «V-Saturn Pocket»
+### Tema alternativo «V-Saturn DOS»
 
 `vsaturn.html` es el mismo overlay con otra piel. Se elige en la pantalla de conexión, en Kick y en Twitch, o cambiando solo la página de la URL privada (`https://tu-servicio/vsaturn.html?ch=tu_canal#token=...`). Comparte `app.js`, así que conserva toda la funcionalidad; sus estilos están en `vsaturn.css`.
 
-Cada pieza es un aparatito de bolsillo de juguete con su propio color de carcasa y de pantalla LCD (naranja, menta, rosa, amarillo, celeste y violeta) sobre plástico índigo. Todo es pixel art sobre una rejilla de 4 px (`--px`), sin mezclar con estilos lisos: colores planos, bordes de un píxel con las esquinas escalonadas, biseles y sombras duras sin desenfoque, tornillos de 2×2 píxeles, pantallas LCD con rejilla de píxeles y reflejo en «L», y nada de degradados suaves ni esquinas redondeadas. Los botones son teclas de 8 bits: contorno oscuro escalonado, luz arriba a la izquierda y un canto de dos píxeles que baja a uno al pulsar. Los iconos están dibujados en una rejilla de 12×12 con `shape-rendering: crispEdges`, el CD de la barra es un sprite de 10×10 que gira a saltos de 90°, el bombo y la bola del bingo son círculos de píxeles (`--pixel-round`) y el reproductor tiene una mascota pixelada original. El movimiento también va por pasos (`steps()`), como los fotogramas de un sprite. Usa Press Start 2P solo a 24 y 48 px y Pixelify Sans para el texto y los números. Las fuentes se cargan con `display=block` y nada entra en escena hasta que están listas (3 s como máximo). Los colores salen de los tokens del principio de `vsaturn.css` y de su sección «Paleta por aparato».
+V-Saturn DOS usa texto dorado y un estegosaurio pixelado en el reproductor. El horizonte volcánico ocupa una franja inferior con helechos, saurópodos y pterosaurios. El cielo y el centro son transparentes para superponer el overlay al juego. En la vista previa, un damero muestra las zonas transparentes.
 
 Está hecha para leerse en el stream comprimido y en un móvil. Ningún texto baja de 18 px y todo texto va sobre una placa (cuerpo 17:1, texto apagado 8,8:1, también sobre un juego claro). Los elementos fijos respetan una zona segura de 96 px a los lados y 48 px arriba y abajo. Solo se animan `transform` y `opacity`: las piezas entran encendiéndose por pasos como un LCD y no hay bucles largos, salvo el LED de «En vivo» (cada 4 s) y el CD (un cuarto de vuelta cada medio segundo mientras suena), solo con `lite=0`. No usa `backdrop-filter`: en OBS solo desenfocaría el lienzo transparente, no el juego, y gastaría GPU. Tampoco usa `color-mix()` ni las propiedades sueltas `translate`/`rotate`, que no entienden las versiones antiguas de OBS.
 
@@ -67,7 +67,7 @@ Los efectos van en dos capas. Los de evento duran menos de un segundo y se ven t
 
 Con `lite=0` se suma el ambiente: un escáner de dos arcos alrededor del avatar, una línea que recorre la barra cada 6 s y un brillo que respira en el reproductor mientras suena.
 
-Parámetros: `chat=1`, `avatar=...`, `lite=0`, `commands=1`, `motion=reduced` (quita todo el movimiento, porque OBS no informa la preferencia del sistema) y `preview=1` (dibuja un fondo de prueba mitad claro y mitad oscuro para revisar la legibilidad; no lo uses en OBS). Para diseñar sin servidor: `vsaturn.html?demo=1&preview=1&chat=1`.
+Parámetros: `chat=1`, `avatar=...`, `lite=0`, `commands=1`, `motion=reduced` (quita todo el movimiento, porque OBS no informa la preferencia del sistema) y `preview=1` (dibuja un fondo de prueba para revisar la legibilidad; no lo uses en OBS). Para diseñar sin servidor: `vsaturn.html?demo=1&preview=1&chat=1`.
 
 ### Tema alternativo «Britpop Amp»
 
@@ -97,7 +97,7 @@ Ambas usan el `panel_token` del canal, que viaja en el fragmento y se envía com
 ### Conectar un canal de Twitch
 
 1. Abre la raíz del servicio y pulsa **Conectar con Twitch** (`/auth/twitch`). Twitch siempre muestra su pantalla para elegir la cuenta.
-2. La pantalla de éxito muestra tres URLs privadas, igual que en Kick. El overlay se puede elegir entre V-Saturn Pocket y Britpop Amp (Mecha Bay es solo de Kick):
+2. La pantalla de éxito muestra tres URLs privadas, igual que en Kick. El overlay se puede elegir entre V-Saturn DOS y Britpop Amp (Mecha Bay es solo de Kick):
    - `vsaturn.html?tw=tu_login#token=…` o `rock.html?tw=tu_login#token=…`: overlay para OBS (1920×1080). Cualquier otra página del overlay abierta con `?tw=` redirige a V-Saturn.
    - `dock-chat.html?tw=tu_login#token=…` y `dock-stream.html?tw=tu_login#token=…`: docks de OBS.
 3. Si pierdes las URLs o cambias tu nombre en Twitch, vuelve a conectar: el canal se renombra solo y conserva tokens, ajustes, cola y baneos. Las URLs cambian porque llevan tu login, pero sus tokens son los mismos.

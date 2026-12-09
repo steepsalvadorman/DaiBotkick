@@ -1,18 +1,5 @@
-/* Overlay V-Saturn con el tema «pocket»: una colección de aparatitos de bolsillo de juguete.
-   Cada pieza es un aparato distinto con su propio color de carcasa y de pantalla LCD
-   (naranja, menta, rosa, amarillo, celeste y violeta) sobre plástico índigo oscuro.
-   Evoca el género de las mascotas virtuales sin copiar logos ni arte de ninguna marca.
-   Todo es pixel art sobre una rejilla de 4 px (--px): colores planos, esquinas escalonadas,
-   biseles y sombras duras sin desenfoque, iconos y sprites dibujados píxel a píxel y movimiento
-   por pasos. Nada de degradados suaves, curvas ni esquinas redondeadas.
-   Lienzo transparente de 1920×1080; app.js lo escala al tamaño de salida.
-   Toda la piel lee los tokens de abajo; la sección «Paleta por aparato» reparte los colores.
-   Reglas de emisión: placas casi opacas detrás de todo texto, trazos de 4 px, sin brillos difusos,
-   nada por debajo de 18 px, solo transform y opacity en movimiento, zona segura de 96/48 px.
-   Sin backdrop-filter: en OBS solo desenfocaría el lienzo transparente, nunca el juego. */
-
-/* ── Contrato de tokens (D2), con los valores del tema pocket ── */
-:root, [data-theme="pocket"] {
+/* V-Saturn DOS. Marcadores de piedra, plataformas con musgo y pantallas de fósforo. */
+:root, [data-theme="dos"] {
     /* Tipo: Press Start 2P solo a 24, 48 o 96 px (su rejilla de 8 px); Pixelify Sans para leer. */
     --font-display: 'Press Start 2P', 'Pixelify Sans', system-ui, sans-serif;
     --font-text: 'Pixelify Sans', system-ui, sans-serif;           /* chat, consejos, etiquetas */
@@ -22,35 +9,35 @@
     --label-case: uppercase;
     --label-tracking: 0.06em;
 
-    /* Paleta de juguete. Todos pasan 6,5:1 o más sobre la carcasa y con #16132B encima. */
-    --c-orange: #FF8A1F;  --c-orange-shade: #8A3B00;
-    --c-mint: #2EE6A8;    --c-mint-shade: #0F7A56;
-    --c-pink: #FF5FA2;    --c-pink-shade: #8F1F52;
-    --c-yellow: #FFD23F;  --c-yellow-shade: #9A6F00;
-    --c-sky: #4FB8FF;     --c-sky-shade: #1A5F95;
-    --c-violet: #A98BFF;  --c-violet-shade: #4F35A8;
+    /* Pigmentos VGA para los indicadores y eventos. */
+    --c-orange: #FFBA55;  --c-orange-shade: #874921;
+    --c-mint: #B5DA69;    --c-mint-shade: #526734;
+    --c-pink: #FF9970;    --c-pink-shade: #984529;
+    --c-yellow: #FFDD75;  --c-yellow-shade: #86602E;
+    --c-sky: #84D3CD;     --c-sky-shade: #426B70;
+    --c-violet: #CCABDC;  --c-violet-shade: #715579;
 
     /* Carcasa índigo: texto 17:1 y apagado 8,8:1 sobre la placa */
-    --surface-plate: rgb(22 19 43 / 0.96);
-    --surface-plate-solid: #16132B;
-    --surface-raised: #26214A;
-    --surface-scene: #0B0A18;
-    --text: #F7F4FF;
-    --text-muted: #B8B0D8;
+    --surface-plate: rgb(34 29 34 / 0.96);
+    --surface-plate-solid: #221D22;
+    --surface-raised: #443639;
+    --surface-scene: #15151A;
+    --text: #FFF2D1;
+    --text-muted: #D1BEA3;
     --accent: var(--c-orange);  /* cada aparato lo cambia por su color */
     --accent-2: var(--c-yellow);
-    --on-accent: #16132B;
+    --on-accent: #221D22;
     --stroke: var(--c-orange);
-    --stroke-soft: #3A3366;     /* placas secundarias y divisores */
+    --stroke-soft: #745952;     /* placas secundarias y divisores */
     --plastic-shade: var(--c-orange-shade);
 
     /* Pantalla LCD (naranja por defecto): tinta 8,2:1 y tinta tenue 5,3:1 sobre el fondo.
        Cada aparato trae su propio LCD; los pares están medidos igual (tinta ≥ 8:1, tenue ≥ 5:1). */
-    --lcd-bg: #FF9A3C;
+    --lcd-bg: #D9A35E;
     --lcd-ink: #2A1606;
     --lcd-dim: #5C300C;
     --lcd-ghost: rgb(0 0 0 / 0.12);     /* segmentos apagados */
-    --lcd-bezel: #0B0A18;
+    --lcd-bezel: #15151A;
 
     /* Materiales en pixel art: todo es color plano con bordes duros sobre la rejilla de --px.
        Nada de degradados suaves ni sombras desenfocadas; los volúmenes se hacen con biseles
@@ -58,23 +45,8 @@
     --px: 4px;
     --bevel: inset var(--px) var(--px) 0 rgb(255 255 255 / 0.10), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 rgb(0 0 0 / 0.30);
     --drop: 0 calc(3 * var(--px)) 0 rgb(0 0 0 / 0.35);
-    /* Tornillo de 2×2 píxeles con un píxel de brillo arriba a la izquierda. */
-    --screws:
-        linear-gradient(#F2EEFF 0 0) left 8px top 8px / 4px 4px no-repeat,
-        linear-gradient(#F2EEFF 0 0) right 12px top 8px / 4px 4px no-repeat,
-        linear-gradient(#F2EEFF 0 0) left 8px bottom 12px / 4px 4px no-repeat,
-        linear-gradient(#F2EEFF 0 0) right 12px bottom 12px / 4px 4px no-repeat,
-        linear-gradient(#5B5486 0 0) left 8px top 8px / 8px 8px no-repeat,
-        linear-gradient(#5B5486 0 0) right 8px top 8px / 8px 8px no-repeat,
-        linear-gradient(#5B5486 0 0) left 8px bottom 8px / 8px 8px no-repeat,
-        linear-gradient(#5B5486 0 0) right 8px bottom 8px / 8px 8px no-repeat;
-    /* Pantalla LCD: reflejo en forma de «L» de píxeles, matriz de píxeles apagados y hundimiento duro. */
-    --lcd-glass:
-        linear-gradient(rgb(255 255 255 / 0.40) 0 0) left 8px top 8px / 16px 4px no-repeat,
-        linear-gradient(rgb(255 255 255 / 0.40) 0 0) left 8px top 12px / 4px 8px no-repeat;
-    --lcd-grid:
-        repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 4px),
-        repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 2px, transparent 2px 4px);
+    --lcd-glass: linear-gradient(transparent, transparent);
+    --lcd-grid: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 4px);
     --lcd-recess: inset var(--px) var(--px) 0 rgb(0 0 0 / 0.22);
     /* Círculo de píxeles: un polígono escalonado que sirve para cualquier tamaño. */
     --pixel-round: polygon(30% 0, 70% 0, 70% 10%, 80% 10%, 80% 20%, 90% 20%, 90% 30%, 100% 30%, 100% 70%, 90% 70%, 90% 80%, 80% 80%, 80% 90%, 70% 90%, 70% 100%, 30% 100%, 30% 90%, 20% 90%, 20% 80%, 10% 80%, 10% 70%, 0 70%, 0 30%, 10% 30%, 10% 20%, 20% 20%, 20% 10%, 30% 10%);
@@ -119,7 +91,7 @@
     --accent: var(--c-orange); --accent-2: var(--c-yellow);
     --stroke: var(--c-orange); --plastic-shade: var(--c-orange-shade);
     --shadow-plate: 0 8px 0 var(--c-orange-shade), var(--drop); --focus-ring: var(--c-yellow);
-    --lcd-bg: #FF9A3C; --lcd-ink: #2A1606; --lcd-dim: #5C300C;
+    --lcd-bg: #D9A35E; --lcd-ink: #2A1606; --lcd-dim: #5C300C;
 }
 /* El reloj es una pantallita amarilla aparte. */
 .desktop-clock {
@@ -129,7 +101,7 @@
     --accent: var(--c-mint); --accent-2: var(--c-pink);
     --stroke: var(--c-mint); --plastic-shade: var(--c-mint-shade);
     --shadow-plate: 0 8px 0 var(--c-mint-shade), var(--drop); --focus-ring: var(--c-pink);
-    --lcd-bg: #8FF5C8; --lcd-ink: #0B2A1E; --lcd-dim: #24533F;
+    --lcd-bg: #1C302A; --lcd-ink: #EDFAC0; --lcd-dim: #B4D490;
 }
 .topbar-panel, #connection-status {
     --accent: var(--c-sky); --accent-2: var(--c-yellow);
@@ -140,7 +112,7 @@
     --accent: var(--c-violet); --accent-2: var(--c-yellow);
     --stroke: var(--c-violet); --plastic-shade: var(--c-violet-shade);
     --shadow-plate: 0 8px 0 var(--c-violet-shade), var(--drop); --focus-ring: var(--c-yellow);
-    --lcd-bg: #C9B6FF; --lcd-ink: #1E1240; --lcd-dim: #4A3A80;
+    --lcd-bg: #DBC49B; --lcd-ink: #33282A; --lcd-dim: #5D473E;
 }
 /* La bola del bingo sale en una pantalla amarilla. */
 #bingo-ball {
@@ -151,19 +123,19 @@
     --accent: var(--c-sky); --accent-2: var(--c-yellow);
     --stroke: var(--c-sky); --plastic-shade: var(--c-sky-shade);
     --shadow-plate: 0 8px 0 var(--c-sky-shade), var(--drop); --focus-ring: var(--c-yellow);
-    --lcd-bg: #8FD3FF; --lcd-ink: #062238; --lcd-dim: #1E4D6E;
+    --lcd-bg: #BCD6CC; --lcd-ink: #062238; --lcd-dim: #1E4D6E;
 }
 #alert-box[data-type="follow"] {
     --accent: var(--c-mint); --accent-2: var(--c-yellow);
     --stroke: var(--c-mint); --plastic-shade: var(--c-mint-shade);
     --shadow-plate: 0 8px 0 var(--c-mint-shade), var(--drop); --focus-ring: var(--c-yellow);
-    --lcd-bg: #8FF5C8; --lcd-ink: #0B2A1E; --lcd-dim: #24533F;
+    --lcd-bg: #1C302A; --lcd-ink: #EDFAC0; --lcd-dim: #B4D490;
 }
 #alert-box[data-type="sub"] {
     --accent: var(--c-pink); --accent-2: var(--c-yellow);
     --stroke: var(--c-pink); --plastic-shade: var(--c-pink-shade);
     --shadow-plate: 0 8px 0 var(--c-pink-shade), var(--drop); --focus-ring: var(--c-yellow);
-    --lcd-bg: #FF9CC8; --lcd-ink: #3A0A20; --lcd-dim: #6E1F44;
+    --lcd-bg: #E7B18C; --lcd-ink: #3A0A20; --lcd-dim: #6E1F44;
 }
 #alert-box[data-type="giftsub"] {
     --accent: var(--c-yellow); --accent-2: var(--c-pink);
@@ -229,11 +201,15 @@ button:focus-visible, input:focus-visible {
     outline-offset: 4px;
 }
 
-/* Fondo de prueba (?preview=1): mitad clara y mitad oscura para revisar la legibilidad. Nunca en OBS. */
-html.preview body {
-    background:
-        repeating-linear-gradient(135deg, rgb(255 255 255 / 0.45) 0 24px, transparent 24px 96px),
-        linear-gradient(90deg, #E9E4D4 0 50%, #16241B 50% 100%);
+/* Franja de escenario sobre el juego. El propio SVG conserva el canal alfa. */
+body {
+    background: transparent url("/vsaturn-valley.svg?v=horizon") center bottom / 100% auto no-repeat;
+}
+/* El damero solo simula el contenido que se vería por debajo en OBS. */
+html.preview {
+    background-color: #2c3038;
+    background-image: conic-gradient(#343942 25%, transparent 0 50%, #343942 0 75%, transparent 0);
+    background-size: 32px 32px;
 }
 /* No se pinta nada hasta que cargan las fuentes: ningún fotograma con la letra de reserva. */
 html.fonts-loading main { visibility: hidden; }
@@ -250,10 +226,6 @@ html.fonts-loading main * { animation-play-state: paused !important; }
         calc(-1 * var(--px)) 0 0 var(--stroke), var(--px) 0 0 var(--stroke),
         var(--shadow-plate);
 }
-/* Los aparatos grandes llevan un tornillo en cada esquina. */
-#media-widget, #bingo-widget {
-    background: var(--screws), var(--surface-plate);
-}
 .label {
     font-size: 18px;
     line-height: 28px;
@@ -264,6 +236,7 @@ html.fonts-loading main * { animation-play-state: paused !important; }
 
 /* ── Barra superior: isla dinámica centrada ── */
 #hud.system-topbar {
+    background: var(--surface-plate-solid);
     position: absolute;
     top: var(--safe-y);
     left: 50%;
@@ -316,11 +289,13 @@ html.fonts-loading main * { animation-play-state: paused !important; }
 #hud .stream-title, #bingo-status, #bingo-widget .aero-window-title, .alert-body { text-shadow: 0 2px 0 rgb(0 0 0 / 0.45); }
 .media-info #video-title { text-shadow: 0 1px 0 rgb(255 255 255 / 0.35); }
 #hud .stream-title {
+    text-transform: uppercase;
+    text-shadow: 2px 2px 0 #8b452b;
     max-width: 320px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text);
+    color: var(--c-yellow);
     font-family: var(--font-display);
     font-size: 24px;
     line-height: 32px;
@@ -472,7 +447,7 @@ html.fonts-loading main * { animation-play-state: paused !important; }
         12px 0px 0 var(--accent), 16px 0px 0 var(--accent), 20px 0px 0 var(--accent), 24px 0px 0 var(--accent),
         8px 4px 0 var(--accent), 12px 4px 0 #100E22, 16px 4px 0 #100E22, 20px 4px 0 #100E22,
         24px 4px 0 #100E22, 28px 4px 0 var(--accent), 4px 8px 0 var(--accent), 8px 8px 0 #100E22,
-        12px 8px 0 var(--surface-raised), 16px 8px 0 #F7F4FF, 20px 8px 0 #100E22, 24px 8px 0 var(--surface-raised),
+        12px 8px 0 var(--surface-raised), 16px 8px 0 #FFF2D1, 20px 8px 0 #100E22, 24px 8px 0 var(--surface-raised),
         28px 8px 0 #100E22, 32px 8px 0 var(--accent), 0px 12px 0 var(--accent), 4px 12px 0 #100E22,
         8px 12px 0 var(--surface-raised), 12px 12px 0 #100E22, 16px 12px 0 #100E22, 20px 12px 0 #100E22,
         24px 12px 0 #100E22, 28px 12px 0 var(--surface-raised), 32px 12px 0 #100E22, 36px 12px 0 var(--accent),
@@ -660,55 +635,14 @@ body.bingo-active #media-widget { opacity: 0; visibility: hidden; pointer-events
 .deck-lcd .equalizer i:nth-child(2) { background: var(--c-pink-shade); }
 .deck-lcd .equalizer i:nth-child(3) { background: var(--c-sky-shade); }
 
-/* Mascota virtual original, dibujada con píxeles de 3 px y ampliada al doble (6 px por píxel).
-   A color sobre el LCD menta: cuerpo naranja, barriga crema, cuernos amarillos y mejillas rosas. */
+/* Estegosaurio del reproductor. */
 .deck-pet {
     grid-column: 1;
-    grid-row: 1 / -1;
-    position: relative;
+    grid-row: 1 / span 3;
     width: 72px;
     height: 66px;
-}
-.deck-pet i {
-    --pet-ink: var(--lcd-ink);
-    --pet-body: var(--c-orange);
-    --pet-belly: #FFF1C9;
-    --pet-horn: var(--c-yellow);
-    --pet-cheek: var(--c-pink);
-    --pet-eye: #FFFFFF;
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 3px;
-    height: 3px;
-    transform: scale(2);
-    transform-origin: 0 0;
-    box-shadow:
-        6px 0px 0 var(--pet-horn), 27px 0px 0 var(--pet-horn),
-        6px 3px 0 var(--pet-horn), 9px 3px 0 var(--pet-ink), 24px 3px 0 var(--pet-ink), 27px 3px 0 var(--pet-horn),
-        6px 6px 0 var(--pet-ink), 9px 6px 0 var(--pet-ink), 12px 6px 0 var(--pet-ink), 15px 6px 0 var(--pet-ink),
-        18px 6px 0 var(--pet-ink), 21px 6px 0 var(--pet-ink), 24px 6px 0 var(--pet-ink), 27px 6px 0 var(--pet-ink),
-        3px 9px 0 var(--pet-ink), 6px 9px 0 var(--pet-body), 9px 9px 0 var(--pet-body), 12px 9px 0 var(--pet-body),
-        15px 9px 0 var(--pet-body), 18px 9px 0 var(--pet-body), 21px 9px 0 var(--pet-body), 24px 9px 0 var(--pet-body),
-        27px 9px 0 var(--pet-body), 30px 9px 0 var(--pet-ink),
-        3px 12px 0 var(--pet-ink), 6px 12px 0 var(--pet-body), 9px 12px 0 var(--pet-eye), 12px 12px 0 var(--pet-ink),
-        15px 12px 0 var(--pet-body), 18px 12px 0 var(--pet-body), 21px 12px 0 var(--pet-eye), 24px 12px 0 var(--pet-ink),
-        27px 12px 0 var(--pet-body), 30px 12px 0 var(--pet-ink),
-        3px 15px 0 var(--pet-ink), 6px 15px 0 var(--pet-body), 9px 15px 0 var(--pet-ink), 12px 15px 0 var(--pet-ink),
-        15px 15px 0 var(--pet-body), 18px 15px 0 var(--pet-body), 21px 15px 0 var(--pet-ink), 24px 15px 0 var(--pet-ink),
-        27px 15px 0 var(--pet-body), 30px 15px 0 var(--pet-ink),
-        0px 18px 0 var(--pet-ink), 3px 18px 0 var(--pet-ink), 6px 18px 0 var(--pet-body), 9px 18px 0 var(--pet-cheek),
-        12px 18px 0 var(--pet-body), 15px 18px 0 var(--pet-body), 18px 18px 0 var(--pet-body), 21px 18px 0 var(--pet-body),
-        24px 18px 0 var(--pet-cheek), 27px 18px 0 var(--pet-body), 30px 18px 0 var(--pet-ink), 33px 18px 0 var(--pet-ink),
-        3px 21px 0 var(--pet-ink), 6px 21px 0 var(--pet-body), 9px 21px 0 var(--pet-body), 12px 21px 0 var(--pet-belly),
-        15px 21px 0 var(--pet-belly), 18px 21px 0 var(--pet-belly), 21px 21px 0 var(--pet-belly), 24px 21px 0 var(--pet-body),
-        27px 21px 0 var(--pet-body), 30px 21px 0 var(--pet-ink),
-        3px 24px 0 var(--pet-ink), 6px 24px 0 var(--pet-body), 9px 24px 0 var(--pet-body), 12px 24px 0 var(--pet-belly),
-        15px 24px 0 var(--pet-belly), 18px 24px 0 var(--pet-belly), 21px 24px 0 var(--pet-belly), 24px 24px 0 var(--pet-body),
-        27px 24px 0 var(--pet-body), 30px 24px 0 var(--pet-ink),
-        6px 27px 0 var(--pet-ink), 9px 27px 0 var(--pet-ink), 12px 27px 0 var(--pet-body), 15px 27px 0 var(--pet-body),
-        18px 27px 0 var(--pet-body), 21px 27px 0 var(--pet-body), 24px 27px 0 var(--pet-ink), 27px 27px 0 var(--pet-ink),
-        6px 30px 0 var(--pet-ink), 9px 30px 0 var(--pet-ink), 24px 30px 0 var(--pet-ink), 27px 30px 0 var(--pet-ink);
+    background: url("/vsaturn-stego.svg") center / contain no-repeat;
+    image-rendering: pixelated;
 }
 /* Con música la mascota da un saltito cada 4 s; sin música duerme tenue. */
 #media-widget[data-state="playing"] .deck-pet { animation: pet-hop 4000ms steps(1, end) infinite; }
@@ -914,7 +848,7 @@ body.lite #media-widget .deck-pet { animation: none; }
     pointer-events: none;
     z-index: 80;
     /* Opaca: queda encima de la barra y del bingo, que no deben transparentarse. */
-    background: var(--screws), var(--surface-plate-solid);
+    background: var(--surface-plate-solid);
     box-shadow: var(--bevel),
         0 calc(-1 * var(--px)) 0 var(--alert-key), 0 var(--px) 0 var(--alert-key),
         calc(-1 * var(--px)) 0 0 var(--alert-key), var(--px) 0 0 var(--alert-key),

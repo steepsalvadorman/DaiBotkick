@@ -10,25 +10,25 @@
     --label-tracking: 0.06em;
 
     /* Pigmentos VGA para los indicadores y eventos. */
-    --c-orange: #FFBA55;  --c-orange-shade: #874921;
-    --c-mint: #B5DA69;    --c-mint-shade: #526734;
-    --c-pink: #FF9970;    --c-pink-shade: #984529;
-    --c-yellow: #FFDD75;  --c-yellow-shade: #86602E;
-    --c-sky: #84D3CD;     --c-sky-shade: #426B70;
-    --c-violet: #CCABDC;  --c-violet-shade: #715579;
+    --c-orange: #ff9d34;  --c-orange-shade: #a53d23;
+    --c-mint: #b7f439;    --c-mint-shade: #338133;
+    --c-pink: #ff7961;    --c-pink-shade: #b62840;
+    --c-yellow: #ffe558;  --c-yellow-shade: #86602E;
+    --c-sky: #50ebed;     --c-sky-shade: #426B70;
+    --c-violet: #e0a2ff;  --c-violet-shade: #715579;
 
     /* Carcasa índigo: texto 17:1 y apagado 8,8:1 sobre la placa */
     --surface-plate: rgb(34 29 34 / 0.96);
     --surface-plate-solid: #221D22;
-    --surface-raised: #443639;
-    --surface-scene: #15151A;
+    --surface-raised: #633452;
+    --surface-scene: #160e26;
     --text: #FFF2D1;
-    --text-muted: #D1BEA3;
+    --text-muted: #f4d4ab;
     --accent: var(--c-orange);  /* cada aparato lo cambia por su color */
     --accent-2: var(--c-yellow);
     --on-accent: #221D22;
     --stroke: var(--c-orange);
-    --stroke-soft: #745952;     /* placas secundarias y divisores */
+    --stroke-soft: #92506a;     /* placas secundarias y divisores */
     --plastic-shade: var(--c-orange-shade);
 
     /* Pantalla LCD (naranja por defecto): tinta 8,2:1 y tinta tenue 5,3:1 sobre el fondo.
@@ -37,7 +37,7 @@
     --lcd-ink: #2A1606;
     --lcd-dim: #5C300C;
     --lcd-ghost: rgb(0 0 0 / 0.12);     /* segmentos apagados */
-    --lcd-bezel: #15151A;
+    --lcd-bezel: #160e26;
 
     /* Materiales en pixel art: todo es color plano con bordes duros sobre la rejilla de --px.
        Nada de degradados suaves ni sombras desenfocadas; los volúmenes se hacen con biseles
@@ -203,7 +203,18 @@ button:focus-visible, input:focus-visible {
 
 /* Franja de escenario sobre el juego. El propio SVG conserva el canal alfa. */
 body {
-    background: transparent url("/vsaturn-valley.svg?v=horizon") center bottom / 100% auto no-repeat;
+    background: transparent url("/vsaturn-valley.svg?v=lava-1") center bottom / 100% auto no-repeat;
+}
+/* El estegosaurio pisa el borde de la plataforma junto al nido. */
+body::before {
+    content: "";
+    position: absolute;
+    right: 208px;
+    bottom: 64px;
+    width: 96px;
+    height: 88px;
+    background: url("/vsaturn-stego.svg") center / contain no-repeat;
+    pointer-events: none;
 }
 /* El damero solo simula el contenido que se vería por debajo en OBS. */
 html.preview {
@@ -290,7 +301,6 @@ html.fonts-loading main * { animation-play-state: paused !important; }
 .media-info #video-title { text-shadow: 0 1px 0 rgb(255 255 255 / 0.35); }
 #hud .stream-title {
     text-transform: uppercase;
-    text-shadow: 2px 2px 0 #8b452b;
     max-width: 320px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -639,22 +649,78 @@ body.bingo-active #media-widget { opacity: 0; visibility: hidden; pointer-events
     justify-content: space-between;
     gap: 8px;
 }
+/* Escenario de 26 × 24 píxeles. Cada unidad del sprite ocupa 4 px. */
 .deck-pet {
-    display: grid;
-    place-items: center;
+    position: relative;
     flex: 0 0 104px;
     height: 96px;
-    background: #f4d995;
-    box-shadow: inset 0 -8px 0 #c59c63, inset 0 4px 0 #ffedbc;
+    background: linear-gradient(#412475 32%, #884293 32% 54%, #ef6970 54% 75%,
+        #ffa844 75% 88px, #bded40 88px 92px, #488836 92px);
+    box-shadow: 0 0 0 4px var(--lcd-bezel);
 }
-.deck-pet::before {
-    content: "";
+.pet-dino {
+    position: absolute;
+    bottom: 8px;
+    left: 4px;
     width: 96px;
-    height: 88px;
-    background: url("/vsaturn-stego.svg") center / contain no-repeat;
-    image-rendering: pixelated;
+    height: 80px;
+    background: url("/vsaturn-dj.svg") center / contain no-repeat;
 }
-body:not(.lite) #media-widget[data-state="playing"] .deck-pet::before { animation: pet-hop 4000ms steps(1, end) infinite; }
+.pet-dino::after {
+    content: "";
+    position: absolute;
+    left: 64px;
+    top: 32px;
+    width: 12px;
+    height: 4px;
+    background: #1d122b;
+}
+#media-widget[data-state="playing"] .pet-dino::after {
+    top: 20px;
+    height: 16px;
+    background: #fffbe3;
+    box-shadow: inset 4px 0 #fffbe3, inset 0 4px #fffbe3, inset -8px 0 #1d122b, 0 4px #1d122b;
+    transform-origin: bottom;
+}
+/* Z dormida, pausa y corchea, dibujadas con puntos de 4 px. */
+.deck-pet::after {
+    content: "";
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    width: 4px;
+    height: 4px;
+    background: currentColor;
+    color: #fff3ac;
+    box-shadow: 4px 0, 8px 0, 8px 4px, 4px 8px, 0 12px, 0 16px, 4px 16px, 8px 16px;
+}
+#media-widget[data-state="paused"] .deck-pet::after {
+    box-shadow: 0 4px, 0 8px, 0 12px, 8px 0, 8px 4px, 8px 8px, 8px 12px;
+}
+#media-widget[data-state="playing"] .deck-pet::after {
+    color: #7effff;
+    left: 16px;
+    box-shadow: 4px 0, 8px 4px, 0 4px, 0 8px, 0 12px, -4px 12px, -8px 16px, -4px 16px;
+    animation: pet-note 1600ms steps(4, end) 3;
+}
+#media-widget[data-state="playing"] .pet-dino {
+    animation: pet-hop 1600ms steps(1, end) 3;
+}
+body:not(.lite) #media-widget[data-state="playing"] .pet-dino,
+body:not(.lite) #media-widget[data-state="playing"] .deck-pet::after {
+    animation-iteration-count: infinite;
+}
+body:not(.lite) #media-widget[data-state="playing"] .pet-dino::after {
+    animation: pet-blink 4s steps(1, end) infinite;
+}
+@keyframes pet-blink { 94%, 98% { transform: scaleY(.25); } 100% { transform: none; } }
+@keyframes pet-note { from { transform: translateY(8px); } to { transform: translateY(-8px); opacity: 0; } }
+@keyframes pet-hop {
+    0%, 25%, 50%, 75%, 100% { transform: none; }
+    10% { transform: translate(-4px, -4px); }
+    35% { transform: translate(0, -8px); }
+    60% { transform: translate(4px, -4px); }
+}
 #video-title {
     overflow: hidden;
     white-space: nowrap;
@@ -713,7 +779,6 @@ body:not(.lite) #media-widget[data-state="playing"] .deck-pet::before { animatio
     left: 50%;
     width: max-content;
     max-width: calc(100% - 2 * var(--safe-x));
-    overflow: hidden;
     z-index: 42;
     transform: translate(-50%, -50%);
     animation: bingo-in var(--dur-enter) var(--ease-enter) both, flicker var(--dur-flicker) steps(1, end) both;
@@ -972,6 +1037,46 @@ body:not(.lite) .tip.current { animation: plate-in var(--dur-enter) var(--ease-e
 }
 #connection-status:empty { display: none; }
 
+/* Plataformas de basalto. El césped queda fuera del área de los controles. */
+#hud.system-topbar, .topbar-panel, #media-widget, #bingo-widget, #alert-box, #connection-status, .tip {
+    background: url("/vsaturn-rock.svg") var(--surface-plate-solid);
+    box-shadow: inset 4px 4px 0 #ec8740, inset -4px -4px 0 #7f3432,
+        0 0 0 4px #27112a, 0 8px 0 4px #a74426, 0 12px 0 4px #241127;
+}
+#hud.system-topbar::before, #media-widget::before, #bingo-widget::before, #alert-box::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px auto;
+    height: 24px;
+    background: url("/vsaturn-turf.svg") repeat-x;
+    pointer-events: none;
+}
+#hud .stream-title, #bingo-status, .alert-body, .deck-head {
+    color: var(--c-yellow);
+    text-shadow: 0 3px 0 #ae3923, 3px 5px 0 #180d21;
+}
+.tip { color: var(--text); text-shadow: 2px 2px 0 #160e26; }
+.tip-label, #bingo-participants {
+    background: #ffde89;
+    color: #411d27;
+    text-shadow: none;
+    box-shadow: inset 0 3px #fff6c4, inset 0 -4px #d88436, 0 0 0 3px #160e26;
+}
+.msg {
+    background: linear-gradient(90deg, var(--accent) 8px, transparent 8px), var(--surface-plate);
+    box-shadow: inset 0 4px #66354a, 0 0 0 4px #21122a, 0 8px #77342f;
+    padding-left: 20px;
+}
+.aero-window-title, .media-info.deck-lcd {
+    background: #251529;
+    box-shadow: inset 0 -4px #ae502f, inset 0 4px #160e26;
+}
+.bingo-board-row span:not(.called):not(.latest) {
+    background: #34203d;
+    box-shadow: inset 4px 4px #75415a, inset -4px -4px #1b1026;
+}
+#alert-box { box-shadow: inset 0 0 0 4px var(--alert-key), 0 0 0 4px #180d21, 0 12px #853531; }
+
 /* ── Movimiento ── */
 /* Encendido de LCD: la pieza sube de brillo en tres pasos, solo al entrar (nunca parpadea). */
 @keyframes flicker {
@@ -979,11 +1084,6 @@ body:not(.lite) .tip.current { animation: plate-in var(--dur-enter) var(--ease-e
     33% { opacity: .35; }
     66% { opacity: .7; }
     100% { opacity: 1; }
-}
-/* Saltito de la mascota: dos brincos de un píxel ampliado y luego descanso hasta el ciclo siguiente. */
-@keyframes pet-hop {
-    0%, 10%, 20%, 100% { transform: none; }
-    5%, 15% { transform: translateY(-6px); }
 }
 @keyframes notch-in { from { transform: translate(-50%, calc(-1 * var(--enter-y))); } to { transform: translateX(-50%); } }
 @keyframes plate-in { from { opacity: 0; transform: translateY(var(--enter-y)); } to { opacity: 1; transform: none; } }

@@ -49,29 +49,22 @@ Todos los paneles comparten una sola inclinación (`--tilt`, −4°), sin rotaci
 
 El chat usa viñetas oscuras con acentos alternados, las alertas un panel de impacto y el bingo una bola amarilla con ráfagas radiales y las 75 casillas. Al ganar, el cartón verificado sustituye el tablero y el historial para no tapar el chat. Las animaciones y transiciones se desactivan con movimiento reducido; en ese modo se muestra solo el primer consejo, sin superponer los consejos rotativos.
 
-### Tema alternativo «V-Saturn DOS»
+### Tema alternativo «V-Saturn»
 
-`vsaturn.html` es el mismo overlay con otra piel. Se elige en la pantalla de conexión, en Kick y en Twitch, o cambiando solo la página de la URL privada (`https://tu-servicio/vsaturn.html?ch=tu_canal#token=...`). Comparte `app.js`, así que conserva toda la funcionalidad; sus estilos están en `vsaturn.css`.
+`vsaturn.html` es el mismo overlay con otra piel. En Kick se elige en la pantalla de conexión o cambiando solo la página de la URL privada (`https://tu-servicio/vsaturn.html?ch=tu_canal#token=...`); en Twitch es la única. Comparte `app.js`, así que conserva toda la funcionalidad; sus estilos están en `vsaturn.css`.
 
-V-Saturn DOS usa texto dorado y un estegosaurio pixelado en el reproductor. El horizonte volcánico ocupa una franja inferior con helechos, saurópodos y pterosaurios. El cielo y el centro son transparentes para superponer el overlay al juego. En la vista previa, un damero muestra las zonas transparentes.
+Es una gráfica de transmisión deportiva: bloques sólidos en grafito, como los de un marcador, y una sola familia tipográfica (Archivo), ancha y pesada en los nombres. El color de la plataforma (verde de Kick, violeta en Twitch) se reserva para lo que informa: «En vivo», seguidores, comandos y la última bola del bingo. Un anillo rodea el avatar en la barra y en las alertas, y también la bola del bingo. No hay escenario: todo lo que no es una pieza queda transparente.
 
-Está hecha para leerse en el stream comprimido y en un móvil. Ningún texto baja de 18 px y todo texto va sobre una placa (cuerpo 17:1, texto apagado 8,8:1, también sobre un juego claro). Los elementos fijos respetan una zona segura de 96 px a los lados y 48 px arriba y abajo. Solo se animan `transform` y `opacity`: las piezas entran encendiéndose por pasos como un LCD y no hay bucles largos, salvo el LED de «En vivo» (cada 4 s) y el CD (un cuarto de vuelta cada medio segundo mientras suena), solo con `lite=0`. No usa `backdrop-filter`: en OBS solo desenfocaría el lienzo transparente, no el juego, y gastaría GPU. Tampoco usa `color-mix()` ni las propiedades sueltas `translate`/`rotate`, que no entienden las versiones antiguas de OBS.
+Está hecha para leerse en el stream comprimido y en un móvil. Ningún texto baja de 18 px y todo va sobre una placa (texto 16,8:1, texto apagado 9,6:1 sobre la placa y 8,1:1 sobre los bloques). La barra, el chat y los consejos respetan una zona segura de 96 px a los lados y 48 px arriba y abajo; el reproductor va a 32 px de la esquina superior derecha para liberar el juego. Las animaciones solo usan `transform` y `opacity`, y no usa `backdrop-filter`, `color-mix()` ni las propiedades sueltas `translate`/`rotate`, que no entienden las versiones antiguas de OBS.
 
-Los efectos van en dos capas. Los de evento duran menos de un segundo y se ven también en el modo ligero:
+- **Alertas:** un bloque de color entra desde la izquierda con el avatar y su anillo se expande (dos veces con suscripciones regaladas). Verde o violeta para seguidores, blanco para suscripciones y ámbar para regalos; el tipo también se lee en la etiqueta.
+- **Chat:** cada mensaje ocupa solo el ancho de su texto y cada usuario conserva el color de su nombre.
+- **Reproductor:** los botones aparecen al pasar el mouse (con **Interactuar** en OBS) y no se ven en el stream. En cada canción, el ecualizador se mueve 8 s y descansa.
+- **Bingo:** las bolas cantadas quedan en blanco y la última, en el color de la plataforma.
 
-- **Alertas:** el avatar estalla con dos ondas y chispas (una segunda ráfaga para las suscripciones regaladas), cruza un barrido de luz y la etiqueta y el texto entran en cascada.
-- **Chat:** cada mensaje entra deslizándose con un barrido.
-- **Reproductor:** en cada canción, barrido, título que sube, nombre de quien la pidió y 8 s de ecualizador.
-- **Bingo:** la bola cae girando y se aplasta; la casilla nueva salta con una onda; al ganar, el nombre irrumpe, el bombo suelta tres ráfagas de chispas y el cartón se enciende fila a fila.
-- **Consejos:** cada cambio sube con un barrido.
+No tiene animaciones de ambiente, así que `lite=0` no cambia nada en esta piel.
 
-Con `lite=0` se suma el ambiente: un escáner de dos arcos alrededor del avatar, una línea que recorre la barra cada 6 s y un brillo que respira en el reproductor mientras suena.
-
-Parámetros: `chat=1`, `avatar=...`, `lite=0`, `commands=1`, `motion=reduced` (quita todo el movimiento, porque OBS no informa la preferencia del sistema) y `preview=1` (dibuja un fondo de prueba para revisar la legibilidad; no lo uses en OBS). Para diseñar sin servidor: `vsaturn.html?demo=1&preview=1&chat=1`.
-
-### Tema alternativo «Britpop Amp»
-
-`rock.html` (estilos en `rock.css`) es la piel rockera, con aire britpop de los 90 y sin logos ni diseños de ninguna banda o marca. La barra es un cabezal de amplificador (tolex texturado, ribete crema, avatar en marco cromado, piloto de joya de «En vivo» y reloj de LED). El reproductor es un combo con rejilla de rombos, panel de metal cepillado, vúmetro analógico y pulsadores cromados; va abajo a la derecha para dejar libres las esquinas de arriba del juego. Las alertas son pedales esmaltados (seguidor verde parka, suscripción rojo, regalos mostaza), el chat son entradas de concierto con el talón del color de cada usuario y la bola del bingo es una púa sobre una diana mod. Usa Bebas Neue para los títulos y Barlow para el texto. Se elige en la pantalla de conexión, en Kick y en Twitch. Para diseñar sin servidor: `rock.html?demo=1&preview=1&chat=1`.
+Parámetros: `chat=1`, `avatar=...`, `commands=1`, `motion=reduced` (quita todo el movimiento, porque OBS no informa la preferencia del sistema) y `preview=1` (simula un juego detrás para revisar la legibilidad; no lo uses en OBS). Para diseñar sin servidor: `vsaturn.html?demo=1&preview=1&chat=1`.
 
 En todas las pieles, las alertas hacen cola y se muestran de una en una, así que una ráfaga de follows ya no se pisa. Los comandos del chat (`!play`, `!s`, …) no aparecen en el overlay salvo con `commands=1`, y los avisos de conexión o de error se retiran solos a los 8 s para no quedarse en el stream; solo el aviso de canal faltante permanece.
 
@@ -97,8 +90,8 @@ Ambas usan el `panel_token` del canal, que viaja en el fragmento y se envía com
 ### Conectar un canal de Twitch
 
 1. Abre la raíz del servicio y pulsa **Conectar con Twitch** (`/auth/twitch`). Twitch siempre muestra su pantalla para elegir la cuenta.
-2. La pantalla de éxito muestra tres URLs privadas, igual que en Kick. El overlay se puede elegir entre V-Saturn DOS y Britpop Amp (Mecha Bay es solo de Kick):
-   - `vsaturn.html?tw=tu_login#token=…` o `rock.html?tw=tu_login#token=…`: overlay para OBS (1920×1080). Cualquier otra página del overlay abierta con `?tw=` redirige a V-Saturn.
+2. La pantalla de éxito muestra tres URLs privadas, igual que en Kick. El overlay usa V-Saturn (Mecha Bay es solo de Kick):
+   - `vsaturn.html?tw=tu_login#token=…`: overlay para OBS (1920×1080). Cualquier otra página del overlay abierta con `?tw=` redirige a V-Saturn.
    - `dock-chat.html?tw=tu_login#token=…` y `dock-stream.html?tw=tu_login#token=…`: docks de OBS.
 3. Si pierdes las URLs o cambias tu nombre en Twitch, vuelve a conectar: el canal se renombra solo y conserva tokens, ajustes, cola y baneos. Las URLs cambian porque llevan tu login, pero sus tokens son los mismos.
 
@@ -156,7 +149,7 @@ Solo la identidad del broadcaster, verificada por su ID en el webhook firmado, p
 
 ### Luces de fiesta
 
-`!disco on` enciende y `!disco off` apaga (`!disco` solo alterna) sobre **todo el overlay** un show de luces de fiesta vernácula peruana con paleta chicha fosforescente (fucsia, amarillo, naranja, verde, cian y violeta): seis cabezas móviles que barren desde arriba, manchas de color que recorren el escenario, cuatro láseres desde las esquinas inferiores, guirnaldas de focos arriba y abajo que se encienden en cadena, un pulso suave a 128 BPM (por debajo de tres destellos por segundo, sin estrobo de pantalla completa) y el marco del video brillando con los mismos colores. Es una capa decorativa (`overlay/lights.css`) por encima del chat, el reproductor y la barra, pero por debajo de las alertas; no intercepta clics, no cambia el audio y funciona en `pixel.html`, `vsaturn.html` y `rock.html`. Solo anima `transform` y `opacity` para que la GPU la componga barata. Se anima también en modo ligero porque la pidió el streamer; con movimiento reducido se queda quieta. El estado vive en memoria del servidor: los overlays que se conectan lo reciben al instante, y al reiniciar el backend vuelve a apagado.
+`!disco on` enciende y `!disco off` apaga (`!disco` solo alterna) sobre **todo el overlay** un show de luces de fiesta vernácula peruana con paleta chicha fosforescente (fucsia, amarillo, naranja, verde, cian y violeta): seis cabezas móviles que barren desde arriba, manchas de color que recorren el escenario, cuatro láseres desde las esquinas inferiores, guirnaldas de focos arriba y abajo que se encienden en cadena, un pulso suave a 128 BPM (por debajo de tres destellos por segundo, sin estrobo de pantalla completa) y el marco del video brillando con los mismos colores. Es una capa decorativa (`overlay/lights.css`) por encima del chat, el reproductor y la barra, pero por debajo de las alertas; no intercepta clics, no cambia el audio y funciona en `pixel.html` y `vsaturn.html`. Solo anima `transform` y `opacity` para que la GPU la componga barata. Se anima también en modo ligero porque la pidió el streamer; con movimiento reducido se queda quieta. El estado vive en memoria del servidor: los overlays que se conectan lo reciben al instante, y al reiniciar el backend vuelve a apagado.
 
 ### Baneos del chat
 

@@ -6,9 +6,8 @@
     const twitchChannel = new URLSearchParams(location.search).get('tw') || '';
     const channel = twitchChannel || new URLSearchParams(location.search).get('ch') || '';
     const platformHost = twitchChannel ? 'twitch.tv' : 'kick.com';
-    // Twitch usa los temas V-Saturn y Britpop (rock.html): cualquier otra página lleva a V-Saturn,
-    // con el mismo token.
-    if (twitchChannel && !/\/(vsaturn|rock)\.html$/.test(location.pathname)) {
+    // Twitch solo usa el tema V-Saturn: cualquier otra página lleva a él, con el mismo token.
+    if (twitchChannel && !/\/vsaturn\.html$/.test(location.pathname)) {
         location.replace(`/vsaturn.html${location.search}${location.hash}`);
         return;
     }
@@ -130,7 +129,7 @@
         const label = paused ? 'Reanudar' : 'Pausar';
         el('music-pause').setAttribute('aria-label', label);
         el('music-pause').setAttribute('title', label);
-        // Un tema puede traer sus propios iconos (V-Saturn los dibuja en píxeles) en data-play/data-pause.
+        // Un tema puede traer sus propios iconos (V-Saturn usa los suyos) en data-play/data-pause.
         const pauseIcon = el('music-pause-icon');
         const themed = pauseIcon.getAttribute(paused ? 'data-play' : 'data-pause');
         pauseIcon.setAttribute('d', themed || (paused ? 'M7 4l14 8-14 8Z' : 'M6 5h4v14H6Zm8 0h4v14h-4Z'));

@@ -84,7 +84,7 @@ pub fn default_chat_voice() -> &'static str {
 }
 
 pub fn is_valid_voice(voice: &str) -> bool {
-    edge_tts::is_valid_voice(voice) || voice == fish_audio::VOICE_ALIAS
+    edge_tts::is_valid_voice(voice) || fish_audio::model_id(voice).is_some()
 }
 
 pub fn voice_list(fish_audio_enabled: bool) -> String {
@@ -95,7 +95,11 @@ pub fn voice_list(fish_audio_enabled: bool) -> String {
             .map(|(alias, _)| format!("!{alias}")),
     );
     if fish_audio_enabled {
-        commands.push(format!("!{}", fish_audio::VOICE_ALIAS));
+        commands.extend(
+            fish_audio::VOICES
+                .iter()
+                .map(|(alias, _)| format!("!{alias}")),
+        );
     }
     format!(
         "Voces disponibles: {}. Usa el comando seguido de tu mensaje, por ejemplo: !s Hola stream. Máximo {KICK_MESSAGE_MAX} caracteres; cooldown compartido de 15 s.",
@@ -104,8 +108,8 @@ pub fn voice_list(fish_audio_enabled: bool) -> String {
 }
 
 fn cache_identity(text: &str, voice: &str) -> String {
-    if voice == fish_audio::VOICE_ALIAS {
-        fish_audio::cache_identity(text)
+    if let Some(model_id) = fish_audio::model_id(voice) {
+        fish_audio::cache_identity(text, model_id)
     } else {
         format!("{voice}:{text}")
     }
@@ -132,10 +136,10 @@ impl TtsService {
             return Some(bytes);
         }
         tokio::fs::create_dir_all(&self.cache_dir).await.ok()?;
-        let result = if voice == fish_audio::VOICE_ALIAS {
+        let result = if let Some(model_id) = fish_audio::model_id(voice) {
             match tokio::time::timeout(
                 std::time::Duration::from_secs(30),
-                fish_audio::synthesize(&self.http, &self.fish_audio_api_key, text),
+                fish_audio::synthesize(&self.http, &self.fish_audio_api_key, text, model_id),
             )
             .await
             {
@@ -238,8 +242,13 @@ mod tests {
         }
         assert!(without_fish.contains("!s (Jorge o Alex al azar)"));
         assert!(!without_fish.contains("!dai"));
-        assert!(!without_fish.contains("!jacinta"));
-        assert!(voice_list(true).contains("!jacinta"));
+        let with_fish = voice_list(true);
+        for &(alias, _) in fish_audio::VOICES {
+            assert!(!without_fish.contains(&format!("!{alias}")));
+            assert!(with_fish.contains(&format!("!{alias}")));
+        }
+        // La respuesta completa cabe en un solo mensaje del chat.
+        assert!(with_fish.chars().count() <= KICK_MESSAGE_MAX);
         assert!(without_fish.contains("!s Hola stream"));
         assert!(without_fish.contains("500 caracteres"));
         assert!(without_fish.contains("15 s"));
@@ -250,7 +259,11 @@ mod tests {
         assert_ne!(cache_identity("Hola", "jacinta"), "jacinta:Hola");
         assert_eq!(
             cache_identity("Hola", "jacinta"),
-            fish_audio::cache_identity("Hola")
+            fish_audio::cache_identity("Hola", "72649a85fadd44a585569237c03fffd1")
+        );
+        assert_ne!(
+            cache_identity("Hola", "jacinta"),
+            cache_identity("Hola", "chichero")
         );
         assert_eq!(cache_identity("Hola", "camila"), "camila:Hola");
     }
@@ -258,10 +271,7 @@ mod tests {
     #[tokio::test]
     async fn chat_voices_announce_author_without_truncating_message_or_changing_alerts() {
         let (channel, mut receiver) = crate::test_support::channel("alpha", 1);
-        for &(voice, _) in edge_tts::VOICES.iter().chain(std::iter::once(&(
-            fish_audio::VOICE_ALIAS,
-            fish_audio::MODEL_ID,
-        ))) {
+        for &(voice, _) in edge_tts::VOICES.iter().chain(fish_audio::VOICES) {
             assert!(enqueue_chat(&channel, "Senior_Dai", " Hola mundo ", voice));
             let item = receiver.recv().await.unwrap();
             assert_eq!(item.text, "Senior Dai dice: Hola mundo");
@@ -305,7 +315,8 @@ mod tests {
             ("!narrador", "narrador"),
             ("!epico", "epico"),
             ("!comedia", "comedia"),
-            ("!jacinta", fish_audio::VOICE_ALIAS),
+            ("!jacinta", "jacinta"),
+            ("!chichero", "chichero"),
         ] {
             crate::commands::handle_text("Ana_7", &format!("{command} Hola"), true, &channel, &app)
                 .await;

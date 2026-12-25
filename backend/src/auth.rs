@@ -103,7 +103,7 @@ pub(crate) fn connected_page(
             "#53fc18",
             "#062200",
         ),
-        // Twitch elige entre V-Saturn y Britpop; Mecha Bay queda oculto.
+        // Twitch solo ofrece V-Saturn; Mecha Bay queda oculto.
         Platform::Twitch => (
             "Twitch",
             "twitch.tv",

@@ -1,13 +1,23 @@
-pub const VOICE_ALIAS: &str = "jacinta";
-pub const MODEL_ID: &str = "72649a85fadd44a585569237c03fffd1";
+/// Voces de Fish Audio: comando de chat (sin `!`) e ID del modelo en su catálogo.
+pub const VOICES: &[(&str, &str)] = &[
+    ("jacinta", "72649a85fadd44a585569237c03fffd1"),
+    ("chichero", "ceb5af672bfa469db574a19b056217c2"),
+];
 const TTS_MODEL: &str = "s2.1-pro-free";
 const TTS_ENDPOINT: &str = "https://api.fish.audio/v1/tts";
 const MAX_AUDIO_BYTES: usize = 4 * 1024 * 1024;
 
-fn request_body(text: &str) -> serde_json::Value {
+pub fn model_id(voice: &str) -> Option<&'static str> {
+    VOICES
+        .iter()
+        .find(|(alias, _)| *alias == voice)
+        .map(|(_, id)| *id)
+}
+
+fn request_body(text: &str, model_id: &str) -> serde_json::Value {
     serde_json::json!({
         "text": text,
-        "reference_id": MODEL_ID,
+        "reference_id": model_id,
         "format": "mp3",
         "latency": "low",
         "prosody": {
@@ -18,14 +28,15 @@ fn request_body(text: &str) -> serde_json::Value {
     })
 }
 
-pub fn cache_identity(text: &str) -> String {
-    format!("fish-audio:{TTS_MODEL}:{}", request_body(text))
+pub fn cache_identity(text: &str, model_id: &str) -> String {
+    format!("fish-audio:{TTS_MODEL}:{}", request_body(text, model_id))
 }
 
 pub async fn synthesize(
     http: &reqwest::Client,
     api_key: &str,
     text: &str,
+    model_id: &str,
 ) -> Result<Vec<u8>, String> {
     if api_key.is_empty() {
         return Err("FISH_AUDIO_API_KEY no está configurada".to_string());
@@ -35,7 +46,7 @@ pub async fn synthesize(
         .post(TTS_ENDPOINT)
         .bearer_auth(api_key)
         .header("model", TTS_MODEL)
-        .json(&request_body(text))
+        .json(&request_body(text, model_id))
         .send()
         .await
         .map_err(|error| format!("Fish Audio no disponible: {error}"))?;
@@ -76,19 +87,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fish_voice_alias_and_model_are_registered() {
-        assert_eq!(VOICE_ALIAS, "jacinta");
-        assert_eq!(MODEL_ID, "72649a85fadd44a585569237c03fffd1");
-        assert!(crate::tts::is_valid_voice(VOICE_ALIAS));
+    fn fish_voices_have_their_own_model_and_do_not_shadow_edge_voices() {
+        assert_eq!(
+            model_id("jacinta"),
+            Some("72649a85fadd44a585569237c03fffd1")
+        );
+        assert_eq!(
+            model_id("chichero"),
+            Some("ceb5af672bfa469db574a19b056217c2")
+        );
+        assert_eq!(model_id("camila"), None);
+        let mut ids = std::collections::HashSet::new();
+        for &(alias, id) in VOICES {
+            assert!(crate::tts::is_valid_voice(alias));
+            assert!(!crate::tts::edge_tts::is_valid_voice(alias), "{alias}");
+            assert!(ids.insert(id), "modelo repetido: {alias}");
+        }
     }
 
     #[test]
     fn low_latency_request_preserves_normal_speaking_speed() {
         assert_eq!(
-            request_body("Hola"),
+            request_body("Hola", "modelo"),
             serde_json::json!({
                 "text": "Hola",
-                "reference_id": MODEL_ID,
+                "reference_id": "modelo",
                 "format": "mp3",
                 "latency": "low",
                 "prosody": {
@@ -102,12 +125,13 @@ mod tests {
 
     #[test]
     fn cache_identity_includes_model_and_synthesis_settings() {
-        let identity = cache_identity("Hola");
+        let identity = cache_identity("Hola", "modelo");
         assert!(identity.starts_with("fish-audio:s2.1-pro-free:"));
         let body: serde_json::Value =
             serde_json::from_str(identity.strip_prefix("fish-audio:s2.1-pro-free:").unwrap())
                 .unwrap();
-        assert_eq!(body, request_body("Hola"));
-        assert_ne!(identity, cache_identity("Adios"));
+        assert_eq!(body, request_body("Hola", "modelo"));
+        assert_ne!(identity, cache_identity("Adios", "modelo"));
+        assert_ne!(identity, cache_identity("Hola", "otro"));
     }
 }

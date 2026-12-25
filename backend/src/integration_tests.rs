@@ -1126,7 +1126,7 @@ async fn every_documented_chat_command_responds() {
     assert!(!last().await.contains("!jacinta"));
     silent!("pedro", "!voces", false);
     Arc::get_mut(&mut app).unwrap().config.fish_audio_api_key = "test-key".into();
-    says!("dai", "!VOCES", true, "!jacinta");
+    says!("dai", "!VOCES", true, "!jacinta · !chichero");
     assert!(tts.try_recv().is_err());
     says!("ana", "!discord", false, "aún no configuró !discord");
     silent!("ana", "!set discord https://evil.example", false);
@@ -1240,6 +1240,7 @@ async fn every_documented_chat_command_responds() {
         ("u6", "!epico hola", "epico"),
         ("u7", "!comedia hola", "comedia"),
         ("u8", "!jacinta hola", "jacinta"),
+        ("u10", "!chichero hola", "chichero"),
     ] {
         handle(user, msg, false, &ch, &app).await;
         let item = tts

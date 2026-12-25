@@ -183,7 +183,7 @@ async fn info_commands(c: &Ctx<'_>) -> bool {
         }),
         "!comandos" | "!help" | "!ayuda" | "!commands" => global_cmd!("!comandos", {
             chat::send(
-                "📋 Comandos: !play [url o canción] · !voces · !s/!dalia/!jorge/!alex/!narrador/!epico/!comedia/!jacinta [texto TTS] · !quitarme · !misongs · !dado · !carton · !bingo · !8ball [pregunta] · !sorteo · !uptime · !cola · !discord · !redes · !pc · !horario",
+                "📋 Comandos: !play [url o canción] · !voces · !s/!dalia/!jorge/!alex/!narrador/!epico/!comedia/!jacinta/!chichero [texto TTS] · !quitarme · !misongs · !dado · !carton · !bingo · !8ball [pregunta] · !sorteo · !uptime · !cola · !discord · !redes · !pc · !horario",
                 ch, global,
             ).await;
         }),

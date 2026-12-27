@@ -15,6 +15,8 @@ OAuth Kick / Twitch -> PostgreSQL -> estado y tareas del canal
 
 Kick y Twitch comparten el mismo núcleo (`platform.rs`, `chat.rs`): cada plataforma convierte sus eventos a un `ChatMessage` común y recibe las respuestas por `chat::send`, que publica en la plataforma del canal. Los canales se identifican por plataforma + nombre (`channels` tiene clave `(platform, slug)`); en memoria y en Socket.IO la clave de un canal de Kick es su slug, y la de uno de Twitch, `twitch:<login>`.
 
+Cada canal es independiente: su cola, voces, bingo, sorteo, baneos y overlay solo reaccionan a su propio chat. Los eventos de un canal se procesan en orden, y los de canales distintos en paralelo (hasta 3 a la vez), así que un canal lento no frena a los demás. Las búsquedas de `!play nombre` corren aparte, una por canal.
+
 El backend usa Rust, Axum, socketioxide y sqlx. `pixel.html` carga `app.js` y `style.css`; esos son los archivos que debes editar para cambiar el overlay. El reproductor utiliza la [API oficial de YouTube](https://developers.google.com/youtube/iframe_api_reference).
 
 EventSub es la única entrada de chat y alertas. En Kick se verifica la [firma RSA](https://github.com/KickEngineering/KickDevDocs/blob/main/events/webhook-security.md), el timestamp y el ID de entrega; en Twitch, la [firma HMAC-SHA256](https://dev.twitch.tv/docs/eventsub/handling-webhook-events/) con `TWITCH_EVENTSUB_SECRET` y una antigüedad máxima de 10 minutos. Pusher ya no forma parte del servidor activo.
@@ -107,7 +109,9 @@ Los mensajes del bot se envían con `POST /helix/chat/messages` y el token de ap
 
 Cada canal de Twitch se suscribe por webhook (`/twitch_webhook`, token de app) a `channel.chat.message` (como DaiBotsito), `channel.follow` v2, `channel.subscribe`, `channel.subscription.message`, `channel.subscription.gift`, `stream.online` y `stream.offline`. Las notificaciones entran al mismo inbox que Kick, con `platform='twitch'`. Si la cuenta bot no está autorizada, se crean las demás suscripciones y la del chat se reintenta hasta que lo esté.
 
-Además, cada 60 s se consultan espectadores, estado del directo y total de seguidores (`/helix/streams`, `/helix/channels/followers`), y al arrancar, el nombre visible y la foto del canal para el overlay. Los tokens de los canales se validan cada hora con `/oauth2/validate`, como exige Twitch.
+En un chat compartido (Shared Chat), Twitch entrega a cada canal una copia de los mensajes de los demás. DaiBot las descarta por `source_broadcaster_user_id`: un `!play` solo suena en el overlay del canal donde se escribió, y los mensajes de los otros canales no aparecen en el overlay ni en el dock.
+
+Además, cada 60 s se consultan el estado del directo y el total de seguidores (`/helix/streams`, `/helix/channels/followers`), o cada 5 minutos si el canal no tiene ningún overlay ni dock abierto; y al arrancar, el nombre visible y la foto del canal para el overlay. Los tokens de los canales se validan cada hora con `/oauth2/validate`, como exige Twitch.
 
 ### Permisos y diferencias con Kick
 
@@ -280,7 +284,7 @@ Mantén una sola instancia. Durante un despliegue Render puede solapar instancia
 
 La cola, su versión, los IDs de elementos, visibilidad del video, configuración y tokens se guardan en PostgreSQL. Un reinicio recupera el primer video desde el comienzo; no guarda el segundo exacto de reproducción. Sorteos, cooldowns y TTS pendientes se reinician.
 
-El webhook responde después de guardar el evento en un inbox. Reentregas con el mismo ID no insertan otro evento. La ejecución tiene semántica de **al menos una vez**: un crash después de enviar audio/chat y antes de confirmar la fila puede repetir un efecto. No se garantiza ejecución exactamente una vez de servicios externos. Los eventos procesados se limpian después de 24 h; los pendientes permanecen para recuperación.
+El webhook responde después de guardar el evento en un inbox. Reentregas con el mismo ID no insertan otro evento. La ejecución tiene semántica de **al menos una vez**: un crash después de enviar audio/chat y antes de confirmar la fila puede repetir un efecto. No se garantiza ejecución exactamente una vez de servicios externos. Los eventos procesados se limpian después de 24 h; los pendientes permanecen para recuperación. El worker se activa al recibir un evento y, como respaldo, revisa el inbox cada 5 s. Una búsqueda de `!play nombre` que esté en curso se pierde si el proceso se reinicia: hay que repetir el comando.
 
 Reautorizar cancela las tareas del estado anterior, preserva configuración y cola, y reconecta sockets. El apagado atiende Ctrl+C/SIGTERM y cancela tareas; los subprocess TTS se terminan al cancelar. Las respuestas 401 concurrentes del token anterior comparten una renovación. Si falla PostgreSQL justo después de que Kick rota un refresh token, el proceso conserva el token nuevo en memoria y recuerda el último valor persistido para recuperar la escritura en la siguiente renovación. Un reinicio antes de persistirlo todavía puede requerir reconectar el canal.
 

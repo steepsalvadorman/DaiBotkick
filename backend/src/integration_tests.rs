@@ -411,6 +411,147 @@ async fn durable_inbox_retries_after_interrupted_external_effect() {
 
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
+async fn a_slow_channel_does_not_delay_or_reach_the_others() {
+    let database = test_support::TestDatabase::new().await;
+    let mock = Arc::new(MockKick::default());
+    mock.block_chat.store(true, Ordering::Relaxed);
+    let service = mock.serve().await;
+    let mut app = test_support::app(database.pool.clone());
+    use_mock(&mut app, &service);
+    let mut receivers = Vec::new();
+    for (slug, id) in [("alpha", 1), ("beta", 2)] {
+        db::upsert_channel(&database.pool, &test_support::row(slug, id))
+            .await
+            .unwrap();
+        let (ch, receiver) = test_support::channel(slug, id as u64);
+        receivers.push(receiver);
+        app.channels.insert(slug.into(), ch);
+        app.user_id_to_key
+            .insert((Platform::Kick, id as u64), slug.into());
+    }
+    let queued = |slug: &str| {
+        let ch = app.channels.get(slug).unwrap().clone();
+        async move {
+            let queue = ch.video_queue.read().await;
+            queue
+                .items
+                .iter()
+                .map(|i| i.title.clone())
+                .collect::<Vec<_>>()
+        }
+    };
+    // `alpha` se queda esperando a Kick en su primer comando; los demás eventos llegan después.
+    for (id, broadcaster, content) in [
+        ("1", 1, "!comandos"),
+        ("2", 1, "!play https://cdn.example.com/alpha.mp4"),
+        ("3", 2, "!play https://cdn.example.com/beta.mp4"),
+    ] {
+        let payload = json!({"broadcaster":{"user_id":broadcaster},"sender":{"user_id":9,"username":"ana"},"content":content});
+        sqlx::query("INSERT INTO webhook_events (message_id,received_at,payload,event_type) VALUES ($1,1,$2,'chat.message.sent')")
+            .bind(id).bind(payload.to_string()).execute(&database.pool).await.unwrap();
+    }
+    let worker = tokio::spawn(webhook::worker(app.clone()));
+    let wait_for = |slug: &'static str, title: &'static str| {
+        let queued = &queued;
+        async move {
+            tokio::time::timeout(std::time::Duration::from_secs(3), async {
+                while queued(slug).await != [title] {
+                    tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{slug} no recibió su canción"))
+        }
+    };
+    wait_for("beta", "beta.mp4").await;
+    // Dentro de `alpha` se respeta el orden: su canción espera al comando anterior.
+    assert!(queued("alpha").await.is_empty());
+    mock.block_chat.store(false, Ordering::Relaxed);
+    mock.release_chat.notify_waiters();
+    wait_for("alpha", "alpha.mp4").await;
+    assert_eq!(queued("beta").await, ["beta.mp4"]);
+    app.shutdown.cancel();
+    worker.await.unwrap();
+    database.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_song_search_does_not_hold_the_chat() {
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .connect_lazy("postgres://unused:unused@127.0.0.1/unused")
+        .unwrap();
+    let app = test_support::app(pool);
+    let (ch, _rx) = test_support::channel("alpha", 1);
+    // Simula otra búsqueda en curso del mismo canal.
+    let _searching = ch.search_lock.lock().await;
+    tokio::time::timeout(
+        std::time::Duration::from_secs(1),
+        crate::commands::handle_text("ana", "!play cervecita", false, &ch, &app),
+    )
+    .await
+    .expect("!play con nombre no debe esperar a la búsqueda");
+    ch.cancel.cancel();
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn renamed_channels_keep_one_row_receiving_events() {
+    let database = test_support::TestDatabase::new().await;
+    let pool = &database.pool;
+    let rename = |id, slug| db::rename_channel_by_broadcaster(pool, Platform::Kick, id, slug);
+    let owner = |slug| async move {
+        db::load_channel(pool, Platform::Kick, slug)
+            .await
+            .map(|row| row.broadcaster_user_id)
+    };
+    db::upsert_channel(pool, &test_support::row("viejo", 1))
+        .await
+        .unwrap();
+    assert_eq!(rename(1, "viejo").await.unwrap(), None);
+    assert_eq!(rename(1, "nuevo").await.unwrap().as_deref(), Some("viejo"));
+    assert_eq!(owner("nuevo").await.unwrap(), Some(1));
+    assert!(owner("viejo").await.is_err());
+    // Duplicado de una versión anterior: no se borra nada, pero solo una fila recibe eventos.
+    db::upsert_channel(pool, &test_support::row("viejo", 1))
+        .await
+        .unwrap();
+    assert_eq!(rename(1, "nuevo").await.unwrap().as_deref(), Some("viejo"));
+    assert_eq!(owner("nuevo").await.unwrap(), Some(1));
+    assert_eq!(owner("viejo").await.unwrap(), None);
+    database.cleanup().await;
+}
+
+#[tokio::test]
+async fn overlays_skip_the_dock_chat_and_docks_receive_it() {
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .connect_lazy("postgres://unused:unused@127.0.0.1/unused")
+        .unwrap();
+    let (layer, io) = socketioxide::SocketIo::new_layer();
+    let app = test_support::app_with_io(pool, io);
+    let (ch, _rx) = test_support::channel("alpha", 1);
+    let (other, _rx2) = test_support::channel("beta", 2);
+    app.channels.insert(ch.key(), ch.clone());
+    app.channels.insert(other.key(), other.clone());
+    server::setup(&app.io, app.clone());
+    let http = test_support::HttpServer::start(axum::Router::new().layer(layer)).await;
+    assert!(!server::has_viewers(&app.io, &ch));
+    let mut overlay = SocketClient::connect_query(&http.url, "ch=alpha&view=overlay", None).await;
+    let mut dock = SocketClient::connect(&http.url, "alpha", None).await;
+    overlay.event("bingoState").await;
+    dock.event("bingoState").await;
+    assert!(server::has_viewers(&app.io, &ch));
+    assert!(!server::has_viewers(&app.io, &other));
+    let msg = crate::platform::ChatMessage::for_test("viewer", "hola", false);
+    crate::chat::receive(&app, &ch, &msg).await;
+    assert_eq!(dock.event("dockChat").await["content"], "hola");
+    assert_eq!(overlay.event("chatMessage").await["content"], "hola");
+    server::ns_emit(&app, &ch, "testMarker", json!({}));
+    overlay.event("testMarker").await;
+    assert!(!overlay.events.iter().any(|e| e[0] == "dockChat"));
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
 async fn concurrent_late_401_responses_share_one_refresh() {
     let database = test_support::TestDatabase::new().await;
     db::upsert_channel(&database.pool, &test_support::row("alpha", 1))
@@ -1891,6 +2032,22 @@ async fn twitch_eventsub_subscribes_and_delivers_chat_and_alerts() {
     )
     .await;
     assert_eq!(ch.sorteo.lock().await.participants, ["viewer"]);
+
+    // En un chat compartido, la copia de un mensaje de otro canal no ejecuta nada aquí.
+    let mut shared = chat_event("m4", "11", "vecino", "!participar");
+    shared["event"]["source_broadcaster_user_id"] = json!("6");
+    ingest::process(&app, "channel.chat.message", &shared).await;
+    assert_eq!(ch.sorteo.lock().await.participants, ["viewer"]);
+    // Los mensajes propios durante esa sesión llegan sin origen (o con el del mismo canal).
+    for (id, name, source) in [("12", "local", Value::Null), ("13", "local2", json!("5"))] {
+        let mut own = chat_event(name, id, name, "!participar");
+        own["event"]["source_broadcaster_user_id"] = source;
+        ingest::process(&app, "channel.chat.message", &own).await;
+    }
+    assert_eq!(
+        ch.sorteo.lock().await.participants,
+        ["viewer", "local", "local2"]
+    );
 
     // 5. Directo: stream.online y stream.offline alimentan !uptime.
     let event = |kind: &str, event: Value| json!({"subscription":{"type":kind},"event":event});

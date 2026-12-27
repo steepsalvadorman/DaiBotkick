@@ -12,7 +12,8 @@ use rsa::{
     RsaPublicKey,
 };
 use sha2::Sha256;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc, time::Duration};
+use tokio::{sync::Semaphore, task::JoinSet};
 
 // Public verification key published by Kick; this is not a secret.
 // Fallback only: at startup the current key is fetched from Kick (it can rotate).
@@ -132,6 +133,7 @@ pub async fn receive(
             tracing::info!("[Webhook] Evento recibido: {event_type}");
             app.metrics.webhook_received.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if result.rows_affected() == 0 { app.metrics.webhook_duplicates.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+            app.inbox.notify_one();
             StatusCode::OK
         }
         Err(e) => {
@@ -141,66 +143,176 @@ pub async fn receive(
     }
 }
 
-/// Durable inbox: acknowledge after insertion, process sequentially and retry after a crash.
+/// Eventos que se procesan a la vez. Cada uno retiene una conexión de PostgreSQL mientras corre
+/// y puede pedir otra para guardar la cola, así que deben sobrar conexiones del pool (5).
+const MAX_PARALLEL_EVENTS: usize = 3;
+/// Eventos pendientes que se leen por consulta.
+const BATCH: i64 = 100;
+/// Respaldo por si un evento llega sin aviso (lo guardó otra instancia durante un despliegue).
+const IDLE_POLL: Duration = Duration::from_secs(5);
+/// Espera antes de reintentar tras un fallo o una fila bloqueada por otra instancia.
+const RETRY: Duration = Duration::from_millis(250);
+
+/// Carril de un evento: su plataforma y el ID del broadcaster.
+type Lane = (String, u64);
+
+struct Event {
+    platform: String,
+    id: String,
+    kind: String,
+    json: serde_json::Value,
+}
+
+/// Durable inbox: acknowledge after insertion, process and retry after a crash. Los eventos de
+/// un canal van en orden y de uno en uno; los de canales distintos no se esperan entre sí.
 pub async fn worker(app: Arc<AppState>) {
+    let slots = Arc::new(Semaphore::new(MAX_PARALLEL_EVENTS));
+    // Al salir de la función se cancelan los carriles: sus filas quedan pendientes.
+    let mut lanes = JoinSet::new();
+    let mut busy: HashMap<tokio::task::Id, Lane> = HashMap::new();
     let mut next_cleanup = tokio::time::Instant::now();
     loop {
-        let work = async {
-            for _ in 0..50 {
-                let mut transaction = app.db.begin().await?;
-                let row = sqlx::query_as::<_, (String, String, String, String)>(
-                "SELECT platform,message_id,payload,event_type FROM webhook_events WHERE NOT processed ORDER BY received_at,message_id LIMIT 1 FOR UPDATE SKIP LOCKED"
-            ).fetch_optional(&mut *transaction).await?;
-                let Some((platform, id, payload, kind)) = row else {
-                    transaction.commit().await?;
-                    break;
-                };
-                let json: serde_json::Value =
-                    serde_json::from_str(&payload).expect("validated inbox JSON");
-                match Platform::from_db(&platform) {
-                    Some(Platform::Kick) => process(&app, &kind, &json).await,
-                    Some(Platform::Twitch) => {
-                        crate::twitch::ingest::process(&app, &kind, &json).await
+        let found = tokio::select! {
+            _ = app.shutdown.cancelled() => return,
+            found = pending(&app, &mut next_cleanup) => found,
+        };
+        let wait = match found {
+            Ok(events) => {
+                for (lane, events) in events {
+                    // Un carril ocupado se retoma al terminar, para no alterar su orden.
+                    if !busy.values().any(|active| *active == lane) {
+                        let task = lanes.spawn(run_lane(app.clone(), slots.clone(), events));
+                        busy.insert(task.id(), lane);
                     }
-                    None => tracing::warn!("[Webhook] Plataforma desconocida {platform}: {kind}"),
                 }
-                sqlx::query(
-                    "UPDATE webhook_events SET processed=TRUE WHERE platform=$1 AND message_id=$2",
-                )
-                .bind(&platform)
-                .bind(id)
-                .execute(&mut *transaction)
-                .await?;
-                transaction.commit().await?;
-                app.metrics
-                    .webhook_processed
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                IDLE_POLL
             }
-            if tokio::time::Instant::now() >= next_cleanup {
-                sqlx::query("DELETE FROM webhook_events WHERE processed AND received_at < $1")
-                    .bind(chrono::Utc::now().timestamp() - 86400)
-                    .execute(&app.db)
-                    .await?;
-                next_cleanup = tokio::time::Instant::now() + std::time::Duration::from_secs(300);
+            Err(e) => {
+                tracing::error!("[Webhook] Inbox: {e}");
+                RETRY
             }
-            Ok::<(), sqlx::Error>(())
         };
         tokio::select! {
             _ = app.shutdown.cancelled() => return,
-            result = work => if let Err(e) = result { tracing::error!("[Webhook] Inbox: {e}"); }
-        }
-        tokio::select! {
-            _ = app.shutdown.cancelled() => return,
-            _ = tokio::time::sleep(std::time::Duration::from_millis(250)) => {}
+            _ = app.inbox.notified() => {}
+            _ = tokio::time::sleep(wait) => {}
+            Some(done) = lanes.join_next_with_id() => {
+                let id = match done {
+                    Ok((id, ())) => id,
+                    Err(e) => {
+                        tracing::error!("[Webhook] Evento interrumpido: {e}");
+                        tokio::time::sleep(RETRY).await;
+                        e.id()
+                    }
+                };
+                busy.remove(&id);
+            }
         }
     }
 }
 
-async fn process(app: &Arc<AppState>, kind: &str, json: &serde_json::Value) {
-    let Some(id) = json["broadcaster"]["user_id"]
+/// Eventos pendientes agrupados por canal, cada grupo en orden de llegada.
+async fn pending(
+    app: &AppState,
+    next_cleanup: &mut tokio::time::Instant,
+) -> Result<HashMap<Lane, Vec<Event>>, sqlx::Error> {
+    if tokio::time::Instant::now() >= *next_cleanup {
+        sqlx::query("DELETE FROM webhook_events WHERE processed AND received_at < $1")
+            .bind(chrono::Utc::now().timestamp() - 86400)
+            .execute(&app.db)
+            .await?;
+        *next_cleanup = tokio::time::Instant::now() + Duration::from_secs(300);
+    }
+    let rows = sqlx::query_as::<_, (String, String, String, String)>(
+        "SELECT platform,message_id,payload,event_type FROM webhook_events WHERE NOT processed ORDER BY received_at,message_id LIMIT $1",
+    )
+    .bind(BATCH)
+    .fetch_all(&app.db)
+    .await?;
+    let mut lanes: HashMap<Lane, Vec<Event>> = HashMap::new();
+    for (platform, id, payload, kind) in rows {
+        let json: serde_json::Value = serde_json::from_str(&payload).expect("validated inbox JSON");
+        let broadcaster = match Platform::from_db(&platform) {
+            Some(Platform::Twitch) => crate::twitch::ingest::broadcaster_id(&json),
+            _ => broadcaster_id(&json),
+        };
+        lanes
+            .entry((platform.clone(), broadcaster.unwrap_or(0)))
+            .or_default()
+            .push(Event {
+                platform,
+                id,
+                kind,
+                json,
+            });
+    }
+    Ok(lanes)
+}
+
+async fn run_lane(app: Arc<AppState>, slots: Arc<Semaphore>, events: Vec<Event>) {
+    for event in &events {
+        // El turno se pide por evento: un canal con muchos mensajes no acapara los lugares.
+        let Ok(slot) = slots.acquire().await else {
+            return;
+        };
+        let done = process_once(&app, event).await;
+        drop(slot);
+        match done {
+            Ok(true) => {}
+            Ok(false) => return tokio::time::sleep(RETRY).await,
+            Err(e) => {
+                tracing::error!("[Webhook] Inbox: {e}");
+                return tokio::time::sleep(RETRY).await;
+            }
+        }
+    }
+}
+
+/// Procesa el evento con su fila bloqueada; `false` si otra instancia lo tiene o ya lo procesó.
+async fn process_once(app: &Arc<AppState>, event: &Event) -> Result<bool, sqlx::Error> {
+    let mut transaction = app.db.begin().await?;
+    let locked = sqlx::query(
+        "SELECT 1 FROM webhook_events WHERE platform=$1 AND message_id=$2 AND NOT processed FOR UPDATE SKIP LOCKED",
+    )
+    .bind(&event.platform)
+    .bind(&event.id)
+    .fetch_optional(&mut *transaction)
+    .await?;
+    if locked.is_none() {
+        return Ok(false);
+    }
+    match Platform::from_db(&event.platform) {
+        Some(Platform::Kick) => process(app, &event.kind, &event.json).await,
+        Some(Platform::Twitch) => {
+            crate::twitch::ingest::process(app, &event.kind, &event.json).await
+        }
+        None => tracing::warn!(
+            "[Webhook] Plataforma desconocida {}: {}",
+            event.platform,
+            event.kind
+        ),
+    }
+    sqlx::query("UPDATE webhook_events SET processed=TRUE WHERE platform=$1 AND message_id=$2")
+        .bind(&event.platform)
+        .bind(&event.id)
+        .execute(&mut *transaction)
+        .await?;
+    transaction.commit().await?;
+    app.metrics
+        .webhook_processed
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok(true)
+}
+
+/// ID del canal al que pertenece un evento de Kick.
+fn broadcaster_id(json: &serde_json::Value) -> Option<u64> {
+    json["broadcaster"]["user_id"]
         .as_u64()
         .or_else(|| json["broadcaster_user_id"].as_u64())
-    else {
+}
+
+async fn process(app: &Arc<AppState>, kind: &str, json: &serde_json::Value) {
+    let Some(id) = broadcaster_id(json) else {
         return;
     };
     let channel = app

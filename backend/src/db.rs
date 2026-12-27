@@ -309,6 +309,8 @@ pub async fn save_bot_account(
 
 /// Si el broadcaster ya tiene un canal con otro nombre (cambió su login), lo renombra junto
 /// con sus baneos y devuelve el nombre anterior. Tokens, ajustes y cola se conservan.
+/// Si el nombre nuevo ya tiene su propia fila, no se mezclan: la anterior se queda sin
+/// broadcaster y deja de recibir eventos.
 pub async fn rename_channel_by_broadcaster(
     pool: &PgPool,
     platform: Platform,
@@ -324,7 +326,19 @@ pub async fn rename_channel_by_broadcaster(
     .bind(new_slug)
     .fetch_optional(&mut *tx)
     .await?;
-    if let Some(old) = &old {
+    let taken: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM channels WHERE platform=$1 AND slug=$2)")
+            .bind(platform.as_str())
+            .bind(new_slug)
+            .fetch_one(&mut *tx)
+            .await?;
+    if let Some(old) = old.as_ref().filter(|_| taken) {
+        sqlx::query("UPDATE channels SET broadcaster_user_id=NULL WHERE platform=$1 AND slug=$2")
+            .bind(platform.as_str())
+            .bind(old)
+            .execute(&mut *tx)
+            .await?;
+    } else if let Some(old) = &old {
         for table in ["channels", "chat_bans"] {
             sqlx::query(&format!(
                 "UPDATE {table} SET slug=$1 WHERE platform=$2 AND slug=$3"

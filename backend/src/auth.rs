@@ -239,6 +239,22 @@ pub async fn handle_callback(
         .or_else(|| ch["chatroom_id"].as_i64())
         .unwrap_or(broadcaster_id);
 
+    // Si el streamer cambió su nombre en Kick, su canal se renombra y conserva tokens y ajustes.
+    // Dos canales con el mismo ID se disputarían los eventos y las peticiones de su chat.
+    match db::rename_channel_by_broadcaster(&st.db, Platform::Kick, broadcaster_id, &slug).await {
+        Ok(Some(old)) => {
+            if let Some((_, previous)) = st.channels.remove(&Platform::Kick.channel_key(&old)) {
+                previous.cancel.cancel();
+            }
+            info!("[Auth] Canal renombrado: {old} → {slug}");
+        }
+        Ok(None) => {}
+        Err(e) => {
+            warn!("[DB] No se pudo renombrar el canal: {e}");
+            return err_page("No se pudo actualizar tu canal");
+        }
+    }
+
     // Panel token: generar si es nuevo canal, conservar si ya existe
     let existing_panel = st
         .channels

@@ -46,12 +46,17 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
         move |socket: SocketRef, TryData(auth): TryData<Auth>| {
             let global = global.clone();
             async move {
-                let key = channel_key_from_query(socket.req_parts().uri.query().unwrap_or(""));
+                let query = socket.req_parts().uri.query().unwrap_or("").to_owned();
+                let key = channel_key_from_query(&query);
                 let ch = global.channels.get(&key).map(|c| c.clone());
                 let Some(ch) = ch else {
                     socket.emit("channelError", "Canal no disponible").ok();
                     return;
                 };
+                // Los overlays no usan `dockChat`; así no reciben cada mensaje dos veces.
+                if !is_overlay(&query) {
+                    socket.join(dock_room(&key)).ok();
+                }
                 socket.join(key).ok();
                 let token = auth.ok().and_then(|a| a.token);
                 let player_ok = authorized(&ch.playback_token, token.as_deref());
@@ -138,13 +143,17 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
                             {
                                 return;
                             }
-                            if let Err(e) =
-                                queue::change(&ch, &app, |q| q.advance_if(&data.id, data.version))
-                                    .await
+                            match queue::change(&ch, &app, |q| q.advance_if(&data.id, data.version))
+                                .await
                             {
-                                tracing::error!("[Queue][{}] Advance: {e}", ch.slug);
-                                s.emit("operationError", "No se pudo guardar el avance")
-                                    .ok();
+                                // El cambio ya se envió a toda la sala, incluido este socket.
+                                Ok(true) => return,
+                                Ok(false) => {}
+                                Err(e) => {
+                                    tracing::error!("[Queue][{}] Advance: {e}", ch.slug);
+                                    s.emit("operationError", "No se pudo guardar el avance")
+                                        .ok();
+                                }
                             }
                             let q = ch.video_queue.read().await;
                             s.emit("syncQueue", q.sync_payload()).ok();
@@ -167,12 +176,17 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
                             {
                                 return;
                             }
-                            if let Err(e) =
-                                queue::change(&ch, &app, |q| q.previous_if(data.version)).await
-                            {
-                                tracing::error!("[Queue][{}] Previous: {e}", ch.slug);
-                                s.emit("operationError", "No se pudo volver a la canción anterior")
+                            match queue::change(&ch, &app, |q| q.previous_if(data.version)).await {
+                                Ok(true) => return,
+                                Ok(false) => {}
+                                Err(e) => {
+                                    tracing::error!("[Queue][{}] Previous: {e}", ch.slug);
+                                    s.emit(
+                                        "operationError",
+                                        "No se pudo volver a la canción anterior",
+                                    )
                                     .ok();
+                                }
                             }
                             let q = ch.video_queue.read().await;
                             s.emit("syncQueue", q.sync_payload()).ok();
@@ -315,6 +329,33 @@ fn channel_key_from_query(query: &str) -> String {
         Some(login) => Platform::Twitch.channel_key(login),
         None => Platform::Kick.channel_key(get("ch").unwrap_or("")),
     }
+}
+
+/// Los overlays se identifican con `view=overlay`; un dock (o una página anterior a este
+/// parámetro) recibe también el chat completo.
+fn is_overlay(query: &str) -> bool {
+    url::form_urlencoded::parse(query.as_bytes()).any(|(k, v)| k == "view" && v == "overlay")
+}
+
+/// Sala de los docks de un canal. `#` no aparece en slugs ni logins, así que no choca con otra.
+fn dock_room(key: &str) -> String {
+    format!("{key}#dock")
+}
+
+/// Envía un mensaje al chat de los docks del canal.
+pub fn dock_emit(global: &AppState, ch: &ChannelState, data: serde_json::Value) {
+    global
+        .io
+        .to(dock_room(&ch.key()))
+        .emit("dockChat", data)
+        .ok();
+}
+
+/// `true` si el canal tiene algún overlay o dock abierto.
+pub fn has_viewers(io: &socketioxide::SocketIo, ch: &ChannelState) -> bool {
+    io.to(ch.key())
+        .sockets()
+        .is_ok_and(|sockets| !sockets.is_empty())
 }
 
 /// Envía un evento a todos los overlays y docks conectados al canal.

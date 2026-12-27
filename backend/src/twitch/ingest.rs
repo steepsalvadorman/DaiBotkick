@@ -13,10 +13,7 @@ pub const FULL_ACCESS_USER_ID: &str = "701010126";
 
 pub async fn process(app: &Arc<AppState>, kind: &str, json: &serde_json::Value) {
     let event = &json["event"];
-    let Some(broadcaster) = event["broadcaster_user_id"]
-        .as_str()
-        .and_then(|id| id.parse::<u64>().ok())
-    else {
+    let Some(broadcaster) = broadcaster_id(json) else {
         return;
     };
     let channel = app
@@ -28,6 +25,9 @@ pub async fn process(app: &Arc<AppState>, kind: &str, json: &serde_json::Value) 
     };
     match kind {
         "channel.chat.message" => {
+            if from_shared_chat(event) {
+                return;
+            }
             // DaiBotsito no se responde a sí mismo ni aparece dos veces en el chat.
             let bot = app
                 .twitch_bot
@@ -77,6 +77,20 @@ pub async fn process(app: &Arc<AppState>, kind: &str, json: &serde_json::Value) 
         "stream.offline" => chat::live_status(app, &ch, None, false).await,
         _ => tracing::debug!("[Twitch] Ignorando tipo {kind}"),
     }
+}
+
+/// ID del canal al que pertenece un evento de Twitch.
+pub fn broadcaster_id(json: &serde_json::Value) -> Option<u64> {
+    json["event"]["broadcaster_user_id"].as_str()?.parse().ok()
+}
+
+/// En un chat compartido (Shared Chat), Twitch entrega a cada canal una copia de los mensajes
+/// escritos en los demás. Cada overlay solo atiende su propio chat: sin esto, un `!play` en un
+/// canal sonaría en todos los de la sesión.
+fn from_shared_chat(event: &serde_json::Value) -> bool {
+    event["source_broadcaster_user_id"]
+        .as_str()
+        .is_some_and(|source| Some(source) != event["broadcaster_user_id"].as_str())
 }
 
 /// Mensaje de `channel.chat.message`; `None` si falta el autor o el texto está vacío.

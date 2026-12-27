@@ -1,13 +1,21 @@
 use crate::state::{AppState, ChannelState};
-use serde_json::json;
 use std::sync::{atomic::Ordering, Arc};
+
+/// Sin overlays ni docks abiertos, o para datos que cambian poco, se consulta 1 de cada 5 minutos.
+pub const SLOW_EVERY: u64 = 5;
 
 pub fn start_channel(io: socketioxide::SocketIo, ch: Arc<ChannelState>, global: Arc<AppState>) {
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));
+        let mut minute = 0u64;
         loop {
             tokio::select! { _ = ch.cancel.cancelled() => return, _ = ticker.tick() => {} }
-            tokio::select! { _ = ch.cancel.cancelled() => return, _ = fetch(&global, &ch, &io) => {} }
+            let slow = minute.is_multiple_of(SLOW_EVERY);
+            minute += 1;
+            if !slow && !crate::server::has_viewers(&io, &ch) {
+                continue;
+            }
+            tokio::select! { _ = ch.cancel.cancelled() => return, _ = fetch(&global, &ch, &io, slow) => {} }
         }
     });
 }
@@ -61,16 +69,22 @@ async fn display_name(global: &AppState, ch: &ChannelState, io: &socketioxide::S
         .ok();
 }
 
-async fn fetch(global: &AppState, ch: &ChannelState, io: &socketioxide::SocketIo) {
+/// Estado del directo y, si `with_followers`, el total de seguidores.
+async fn fetch(
+    global: &AppState,
+    ch: &ChannelState,
+    io: &socketioxide::SocketIo,
+    with_followers: bool,
+) {
+    let Some(id) = *ch.channel_id.read().await else {
+        return;
+    };
     display_name(global, ch, io).await;
     let token = ch.access_token.read().await.clone();
     let Ok(response) = global
         .http
         .get(format!("{}/channels", global.kick_endpoints.api))
-        .query(&[(
-            "broadcaster_user_id",
-            ch.channel_id.read().await.unwrap_or(0).to_string(),
-        )])
+        .query(&[("broadcaster_user_id", id.to_string())])
         .bearer_auth(token)
         .send()
         .await
@@ -89,12 +103,6 @@ async fn fetch(global: &AppState, ch: &ChannelState, io: &socketioxide::SocketIo
     };
     let stream = &channel["stream"];
     let live = stream["is_live"].as_bool().unwrap_or(false);
-    let viewers = stream["viewer_count"]
-        .as_u64()
-        .or_else(|| channel["viewer_count"].as_u64());
-    io.to(ch.key())
-        .emit("viewerCount", json!({"count":viewers}))
-        .ok();
     let started = if live {
         stream["start_time"]
             .as_str()
@@ -105,16 +113,13 @@ async fn fetch(global: &AppState, ch: &ChannelState, io: &socketioxide::SocketIo
         None
     };
     *ch.live_since.write().await = started;
-    io.to(ch.key())
-        .emit(
-            "streamStatus",
-            json!({"live":live,"startedAt":started.map(|t| t.to_rfc3339())}),
-        )
-        .ok();
     let mut followers = channel["followers_count"]
         .as_u64()
         .or_else(|| channel["follower_count"].as_u64());
     if followers.is_none() {
+        if !with_followers {
+            return;
+        }
         // La API pública oficial no incluye seguidores; la web de Kick sí.
         followers = legacy_followers(global, &ch.slug).await;
     }
@@ -123,9 +128,6 @@ async fn fetch(global: &AppState, ch: &ChannelState, io: &socketioxide::SocketIo
     }
     ch.followers_known
         .store(followers.is_some(), Ordering::Relaxed);
-    io.to(ch.key())
-        .emit("followersUpdate", json!({"count":followers}))
-        .ok();
 }
 
 async fn legacy_followers(global: &AppState, slug: &str) -> Option<u64> {

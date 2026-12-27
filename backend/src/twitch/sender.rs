@@ -3,7 +3,7 @@
 //! cuenta bot autorizó `user:bot` y el canal `channel:bot`.
 
 use crate::{
-    server::ns_emit,
+    server::dock_emit,
     state::{AppState, ChannelState},
 };
 use std::{sync::Arc, time::Duration};
@@ -63,10 +63,9 @@ pub async fn send(text: &str, ch: &Arc<ChannelState>, app: &Arc<AppState>) {
                 let sent = &json["data"][0];
                 if sent["is_sent"] == true {
                     // El eco no llega al overlay; el dock de chat sí muestra las respuestas del bot.
-                    ns_emit(
+                    dock_emit(
                         app,
                         ch,
-                        "dockChat",
                         serde_json::json!({"user":"DaiBotsito","content":message,"bot":true}),
                     );
                 } else {

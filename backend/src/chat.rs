@@ -2,7 +2,7 @@
 
 use crate::{
     platform::{is_blocked, ChatMessage, Platform, Role},
-    server::ns_emit,
+    server::{dock_emit, ns_emit},
     state::{AppState, ChannelState},
     tts,
 };
@@ -32,7 +32,7 @@ pub async fn receive(app: &Arc<AppState>, ch: &Arc<ChannelState>, msg: &ChatMess
     if !banned && !msg.parts.is_empty() {
         dock["parts"] = serde_json::json!(msg.parts);
     }
-    ns_emit(app, ch, "dockChat", dock);
+    dock_emit(app, ch, dock);
     // Los comandos (!play, !s…) no se muestran en el chat del overlay.
     if !msg.text.starts_with('!') {
         let mut data =

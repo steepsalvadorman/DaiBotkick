@@ -768,24 +768,9 @@ pub async fn play(url: String, username: String, ch: &Arc<ChannelState>, global:
     }
     let url = with_scheme(url);
     if !url.contains("://") {
-        let found = tokio::select! {
-            _ = ch.cancel.cancelled() => return,
-            result = search::youtube(url.trim(), global) => result,
-        };
-        match found {
-            Ok((id, title)) => {
-                let message = format!(
-                    "▶ @{username} encontré «{}» y la agregué a la cola.",
-                    trunc(&title, TITLE_PREVIEW_CHARS)
-                );
-                let item = VideoItem {
-                    video_id: Some(id),
-                    ..new_item(username, title)
-                };
-                enqueue_announced(item, &message, ch, global).await;
-            }
-            Err(message) => chat::send(message, ch, global).await,
-        }
+        // La búsqueda puede tardar 25 s: va aparte para no frenar el resto del chat.
+        let (ch, global) = (ch.clone(), global.clone());
+        tokio::spawn(async move { play_by_name(&url, username, &ch, &global).await });
         return;
     }
     if url.len() > MAX_URL_LEN || !valid_media_url(&url) {
@@ -852,6 +837,38 @@ pub async fn play(url: String, username: String, ch: &Arc<ChannelState>, global:
             global,
         )
         .await;
+    }
+}
+
+/// Busca la canción en YouTube y la encola. Un canal hace una búsqueda a la vez, así que no
+/// ocupa todos los lugares de `search_slots`, que comparten los canales.
+async fn play_by_name(
+    query: &str,
+    username: String,
+    ch: &Arc<ChannelState>,
+    global: &Arc<AppState>,
+) {
+    let search = async {
+        let _turn = ch.search_lock.lock().await;
+        search::youtube(query.trim(), global).await
+    };
+    let found = tokio::select! {
+        _ = ch.cancel.cancelled() => return,
+        result = search => result,
+    };
+    match found {
+        Ok((id, title)) => {
+            let message = format!(
+                "▶ @{username} encontré «{}» y la agregué a la cola.",
+                trunc(&title, TITLE_PREVIEW_CHARS)
+            );
+            let item = VideoItem {
+                video_id: Some(id),
+                ..new_item(username, title)
+            };
+            enqueue_announced(item, &message, ch, global).await;
+        }
+        Err(message) => chat::send(message, ch, global).await,
     }
 }
 
@@ -1073,7 +1090,9 @@ async fn yt_title(http: &reqwest::Client, url: &str) -> String {
         })
         .collect();
     let api = format!("https://noembed.com/embed?url={enc}");
-    let Ok(resp) = http.get(&api).send().await else {
+    // El título es un detalle: si tarda, la canción se encola con el nombre genérico.
+    let request = http.get(&api).timeout(std::time::Duration::from_secs(5));
+    let Ok(resp) = request.send().await else {
         return "Video de YouTube".to_string();
     };
     let Ok(json) = resp.json::<serde_json::Value>().await else {

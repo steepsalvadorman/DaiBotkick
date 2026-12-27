@@ -50,6 +50,7 @@ pub fn app_with_io(db: sqlx::PgPool, io: socketioxide::SocketIo) -> Arc<AppState
         tts_slots: Arc::new(Semaphore::new(2)),
         search_slots: Semaphore::new(2),
         webhook_key: crate::webhook::public_key(),
+        inbox: tokio::sync::Notify::new(),
         metrics: Arc::new(crate::state::Metrics::default()),
         bingo_auth: crate::bingo_auth::ViewerAuth::default(),
     })
@@ -180,6 +181,7 @@ pub fn channel_on(
             playback_token: "play-secret".into(),
             cancel: CancellationToken::new(),
             refresh_lock: Mutex::new(()),
+            search_lock: Mutex::new(()),
             token_expires: AtomicU64::new(0),
             player: Mutex::new(None),
             player_epoch: AtomicU64::new(0),

@@ -161,6 +161,7 @@ pub async fn receive(
                             .webhook_duplicates
                             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     }
+                    app.inbox.notify_one();
                     tracing::info!("[Twitch][Webhook] Evento recibido: {kind}");
                     StatusCode::NO_CONTENT.into_response()
                 }

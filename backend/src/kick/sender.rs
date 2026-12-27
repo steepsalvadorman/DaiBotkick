@@ -19,10 +19,9 @@ pub async fn send(text: &str, ch: &Arc<ChannelState>, global: &Arc<AppState>) {
             Ok(r) if r.status().is_success() => {
                 tracing::debug!("[Chat][{}] Mensaje enviado", ch.slug);
                 // Su eco no llega al overlay; el dock de chat sí muestra las respuestas del bot.
-                crate::server::ns_emit(
+                crate::server::dock_emit(
                     global,
                     ch,
-                    "dockChat",
                     serde_json::json!({"user":"DaiBot","content":text,"bot":true}),
                 );
                 return;

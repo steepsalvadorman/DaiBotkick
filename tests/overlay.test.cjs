@@ -183,13 +183,13 @@ test('a Twitch overlay joins its channel with ?tw= and shows its Twitch name', (
         pathname: '/vsaturn.html',
         storage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     });
-    assert.equal(JSON.stringify(app.context.options.query), '{"tw":"sr_dai_twitch"}');
+    assert.equal(JSON.stringify(app.context.options.query), '{"tw":"sr_dai_twitch","view":"overlay"}');
     assert.equal(JSON.stringify(app.context.options.auth), '{"token":"private"}');
     assert.equal(app.context.redirectedTo, undefined);
     app.handlers.config({ channel_name: 'Sr_Dai_Twitch', channel_url: 'twitch.tv/sr_dai_twitch' });
     assert.equal(app.get('stream-title-display').textContent, 'Sr_Dai_Twitch');
     const kick = overlay('#token=private', '?ch=alpha');
-    assert.equal(JSON.stringify(kick.context.options.query), '{"ch":"alpha"}');
+    assert.equal(JSON.stringify(kick.context.options.query), '{"ch":"alpha","view":"overlay"}');
 });
 test('Twitch channels always open the V-Saturn theme with the same query and token', () => {
     const app = overlay('#token=private', '?tw=sr_dai_twitch&lite=0', { pathname: '/pixel.html' });

@@ -61,6 +61,8 @@ pub struct ChannelState {
     pub playback_token: String,
     pub cancel: CancellationToken,
     pub refresh_lock: Mutex<()>,
+    /// Una búsqueda de canción a la vez por canal, en orden de llegada.
+    pub search_lock: Mutex<()>,
     pub token_expires: AtomicU64,
     pub player: Mutex<Option<PlayerSlot>>,
     /// Contador monótono de asignaciones del slot; nunca se reinicia aunque el slot quede libre.
@@ -220,6 +222,8 @@ pub struct AppState {
     pub tts_slots: Arc<Semaphore>,
     pub search_slots: Semaphore,
     pub webhook_key: rsa::RsaPublicKey,
+    /// Avisa al worker de que hay eventos nuevos, para no consultar la base sin motivo.
+    pub inbox: tokio::sync::Notify,
     pub metrics: Arc<Metrics>,
     pub bingo_auth: crate::bingo_auth::ViewerAuth,
 }

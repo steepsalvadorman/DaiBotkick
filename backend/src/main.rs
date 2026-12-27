@@ -156,6 +156,7 @@ async fn main() {
         tts_slots: Arc::new(Semaphore::new(2)),
         search_slots: Semaphore::new(2),
         webhook_key,
+        inbox: tokio::sync::Notify::new(),
         metrics: Arc::new(state::Metrics::default()),
         bingo_auth: bingo_auth::ViewerAuth::default(),
     });

@@ -72,7 +72,7 @@
     // para diseñar el overlay en local.
     const demo = new URLSearchParams(location.search).has('demo');
     if (!channel && !demo) { notify('Falta el canal. Copia la URL que aparece al conectar tu canal.', true); return; }
-    const socket = demo ? demoSocket() : io({ query: twitchChannel ? { tw: channel } : { ch: channel }, auth: { token }, reconnectionDelayMax: 10000 });
+    const socket = demo ? demoSocket() : io({ query: { ...(twitchChannel ? { tw: channel } : { ch: channel }), view: 'overlay' }, auth: { token }, reconnectionDelayMax: 10000 });
     function demoSocket() {
         const handlers = {};
         const fake = {

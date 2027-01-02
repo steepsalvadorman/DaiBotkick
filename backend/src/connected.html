@@ -42,6 +42,7 @@
     }
     .docks { display: grid; gap: 14px; margin-bottom: 22px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
     .dock-name { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+    .dock-name small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
     .url.masked { color: var(--muted); letter-spacing: 1px; }
     button {
       border: 0; border-radius: 10px; padding: 12px 18px; cursor: pointer;
@@ -142,27 +143,34 @@
   </section>
 
   <section class="card">
-    <h2>Paneles para OBS: chat y stream</h2>
-    <p>Añádelos como docks para leer y escribir en el chat y cambiar el título y la categoría sin salir de OBS.</p>
+    <h2>Paneles (docks) para OBS</h2>
+    <p>Añádelos como docks para manejar tu stream sin salir de OBS. Solo los ves tú.</p>
     <div class="docks">
       <div class="dock">
-        <span class="dock-name">Panel de chat</span>
+        <span class="dock-name">Panel de chat <small>Lee y escribe en el chat</small></span>
         <div class="field">
           <div class="url masked" data-url="{{chat_dock_url}}">••••••••••••••••••••••••••••••••</div>
           <button class="primary dock-copy" type="button">Copiar URL</button>
         </div>
       </div>
       <div class="dock">
-        <span class="dock-name">Panel de stream</span>
+        <span class="dock-name">Panel de stream <small>Cambia el título y la categoría</small></span>
         <div class="field">
           <div class="url masked" data-url="{{stream_dock_url}}">••••••••••••••••••••••••••••••••</div>
+          <button class="primary dock-copy" type="button">Copiar URL</button>
+        </div>
+      </div>
+      <div class="dock" {{kick_only}}>
+        <span class="dock-name">Panel de música <small>Volumen de música y voces, pausa y cola, sin reiniciar el video</small></span>
+        <div class="field">
+          <div class="url masked" data-url="{{music_dock_url}}">••••••••••••••••••••••••••••••••</div>
           <button class="primary dock-copy" type="button">Copiar URL</button>
         </div>
       </div>
     </div>
     <ol>
       <li><b>Docks → Docks de navegador personalizados…</b> <span>(en inglés: Docks → Custom Browser Docks).</span></li>
-      <li><b>Nombre "Chat"</b> <span>y pega la URL del chat. Añade otra fila "Stream" con la segunda URL.</span></li>
+      <li><b>Nombre "Chat"</b> <span>y pega la URL del chat. Añade una fila más por cada panel, con su URL.</span></li>
       <li><b>Aplicar</b> <span>y arrastra los paneles donde quieras dentro de OBS.</span></li>
     </ol>
     <div class="warn" role="note">
@@ -179,7 +187,8 @@
       <li><b>Pega la URL</b> <span>con <kbd>Ctrl</kbd> + <kbd>V</kbd> en el campo URL.</span></li>
       <li><b>Ancho y alto iguales a la resolución base de OBS</b> <span>(Ajustes → Vídeo → Resolución base): 1920 × 1080, o 2560 × 1440 si tu lienzo es 1440p. El overlay se adapta sin verse borroso y no tapa el centro.</span></li>
       <li><b>Marca "Usar velocidad de fotogramas personalizada" y pon 30.</b> <span>El overlay no necesita 60 fps y así gasta bastante menos CPU.</span></li>
-      <li><b>Activa "Controlar el audio mediante OBS"</b> <span>para que la música y las voces TTS se escuchen en el stream.</span></li>
+      <li><b>Activa "Controlar el audio mediante OBS"</b> <span>para que la música y las voces TTS se escuchen en el stream. Déjalo siempre activado: cambiarlo recarga el overlay y reinicia la canción.</span></li>
+      <li><b>Mezclador → Propiedades avanzadas de audio → "Monitorización y salida"</b> <span>en la fuente del overlay, para escucharlo tú también.</span></li>
       <li><b>Clic derecho en la fuente → Interactuar</b> <span>y haz un clic dentro una vez para desbloquear el audio.</span></li>
     </ol>
   </section>

@@ -25,7 +25,8 @@ EventSub es la única entrada de chat y alertas. En Kick se verifica la [firma R
 
 1. Abre la raíz del servicio y pulsa **Conectar con Kick**.
 2. Autoriza la app y copia la URL completa de la pantalla de éxito, incluido `#token=...`.
-3. En OBS agrega una Browser Source de 1920×1080 y activa **Controlar audio vía OBS**.
+3. En OBS agrega una Browser Source de 1920×1080 y activa **Controlar audio vía OBS**. Déjalo siempre activado: cambiarlo recarga la fuente y reinicia la canción.
+4. Para escuchar tú también la música y las voces, abre **Propiedades avanzadas de audio** en el mezclador y pon la fuente en **Monitorización y salida**. El dispositivo se elige en **Ajustes → Audio → Avanzado**. Si se oye doble en el stream, el audio del escritorio también está capturando la monitorización: siléncialo o monitoriza en otro dispositivo.
 
 La URL privada tiene este formato:
 
@@ -74,18 +75,21 @@ El modo ligero está activo por defecto; para ver las animaciones completas aña
 
 El chat conserva emojis Unicode y convierte los emotes de Kick (`[emote:ID:NOMBRE]`) en imágenes del CDN oficial, incluidos emotes animados. Si una imagen falla, muestra su nombre y un aviso. El resto del mensaje se renderiza como texto, nunca como HTML.
 
-Para usar el mouse, haz clic derecho en la fuente de navegador de OBS y selecciona **Interactuar**. Los botones de la topbar permiten mostrar/ocultar el reproductor sin parar el audio, mostrar el chat (oculto por defecto; también con `?chat=1`), consultar la cola y ajustar por separado el volumen de la música (empieza al 60 %) y el de las voces TTS (empieza al 100 %). Escape cierra los menús. Estas preferencias son locales a esa fuente y se restablecen al recargar; no otorgan permisos de panel. La imagen compuesta de OBS no es una ventana interactiva encima del juego: los clics del juego no llegan al overlay.
+Para usar el mouse, haz clic derecho en la fuente de navegador de OBS y selecciona **Interactuar**. Los botones de la topbar permiten mostrar/ocultar el reproductor sin parar el audio, mostrar el chat (oculto por defecto; también con `?chat=1`), consultar la cola y ajustar por separado el volumen de la música (empieza al 85 %) y el de las voces TTS (empieza al 100 %). Escape cierra los menús. En Kick, los volúmenes se guardan en el canal y se conservan al recargar; en Twitch, y el resto de preferencias en ambas, son locales a esa fuente y se restablecen al recargar. No otorgan permisos de panel. La imagen compuesta de OBS no es una ventana interactiva encima del juego: los clics del juego no llegan al overlay.
 
 La fuente autorizada también puede reiniciar la canción actual, pausar/reanudar y pasar a la siguiente mediante el avance validado por ID y versión. El vinilo y las barras de la topbar se animan durante la reproducción (son decorativos, no un analizador de audio). Reiniciar conserva la pausa. Una vista pública no puede usar estos controles.
 
-### Paneles de OBS: chat y configuración del stream
+### Paneles de OBS: chat, stream y música
 
-La pantalla de conexión muestra dos URLs privadas más, pensadas para **Docks → Docks de navegador personalizados** de OBS:
+La pantalla de conexión muestra las URLs privadas de los paneles (el de música, solo en Kick), pensadas para **Docks → Docks de navegador personalizados** de OBS:
 
 - `dock-chat.html?ch=tu_canal#token=PANEL`: chat completo en vivo (comandos, respuestas de DaiBot, insignias, colores y emotes), con filtros locales y un campo para escribir en el chat **como el canal**.
 - `dock-stream.html?ch=tu_canal#token=PANEL`: estado del directo y espectadores, edición del título (1–140 caracteres) y búsqueda/cambio de categoría. Los cambios se guardan en Kick con `PATCH /public/v1/channels`.
+- `dock-music.html?ch=tu_canal#token=PANEL` (solo Kick): canción actual con pausa, anterior y siguiente; volumen y silencio separados para la música y para las voces y alertas; y la cola, con opción de quitar canciones. Nada de esto recarga el overlay ni reinicia el video.
 
-Ambas usan el `panel_token` del canal, que viaja en el fragmento y se envía como `Authorization: Bearer` a `/api/dock/:clave/{stream,categories,chat}` (la clave es el slug en Kick o `twitch:<login>` en Twitch). Son respuestas `no-store` y `no-referrer`. Cambiar el stream requiere el scope `channel:write`: **los canales conectados antes de esta versión deben volver a conectarse** con Kick. El token de panel se conserva al reconectar, así que las URLs de los docks no cambian.
+Con **Bajar la música cuando suena una voz** (activado por defecto), la música baja al 25 % de su volumen mientras suena una voz o una alerta y luego vuelve sola. Los volúmenes se guardan en `channels.audio_state`. El dock de música habla por Socket.IO (`panelCommand`, con el token en cada orden), y el overlay activo le informa si está sonando, en pausa o cerrado.
+
+Los de chat y stream usan el `panel_token` del canal, que viaja en el fragmento y se envía como `Authorization: Bearer` a `/api/dock/:clave/{stream,categories,chat}` (la clave es el slug en Kick o `twitch:<login>` en Twitch). Son respuestas `no-store` y `no-referrer`. Cambiar el stream requiere el scope `channel:write`: **los canales conectados antes de esta versión deben volver a conectarse** con Kick. El token de panel se conserva al reconectar, así que las URLs de los docks no cambian.
 
 ## Twitch
 

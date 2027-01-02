@@ -91,8 +91,9 @@ pub(crate) fn connected_page(
     overlay_url: &str,
     chat_dock_url: &str,
     stream_dock_url: &str,
+    music_dock_url: &str,
 ) -> String {
-    // `kick_only` oculta los temas propios de Kick (Mecha Bay, con su verde) en Twitch.
+    // `kick_only` oculta en Twitch lo propio de Kick: el tema Mecha Bay y el dock de música.
     let (name, host, connect, param, kick_only, accent, accent_ink) = match platform {
         Platform::Kick => (
             "Kick",
@@ -118,6 +119,7 @@ pub(crate) fn connected_page(
         .replace("{{overlay_url}}", overlay_url)
         .replace("{{chat_dock_url}}", chat_dock_url)
         .replace("{{stream_dock_url}}", stream_dock_url)
+        .replace("{{music_dock_url}}", music_dock_url)
         .replace("{{platform_name}}", name)
         .replace("{{channel_host}}", host)
         .replace("{{connect_path}}", connect)
@@ -284,6 +286,7 @@ pub async fn handle_callback(
         queue_state: String::from("{\"items\":[],\"version\":0}"),
         show_video: true,
         playback_token: uuid::Uuid::new_v4().to_string(),
+        audio_state: "{}".into(),
     };
 
     if let Err(e) = db::upsert_channel(&st.db, &row).await {
@@ -306,12 +309,14 @@ pub async fn handle_callback(
     let overlay_url = format!("{base}/pixel.html?ch={slug}#token={playback_token}");
     let chat_dock_url = format!("{base}/dock-chat.html?ch={slug}#token={panel_token}");
     let stream_dock_url = format!("{base}/dock-stream.html?ch={slug}#token={panel_token}");
+    let music_dock_url = format!("{base}/dock-music.html?ch={slug}#token={panel_token}");
     Html(connected_page(
         Platform::Kick,
         &slug,
         &overlay_url,
         &chat_dock_url,
         &stream_dock_url,
+        &music_dock_url,
     ))
 }
 

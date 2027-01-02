@@ -104,6 +104,7 @@ async fn oauth_pkce_browser_binding_reauthorization_and_failures() {
     let success =
         auth::handle_callback(State(app.clone()), headers.clone(), Query(query.clone())).await;
     assert!(success.0.contains(&playback));
+    assert!(success.0.contains("/dock-music.html?ch=alpha#token="));
     assert!(old.cancel.is_cancelled());
     let current = app.channels.get("alpha").unwrap().clone();
     assert!(!Arc::ptr_eq(&old, &current));
@@ -548,6 +549,155 @@ async fn overlays_skip_the_dock_chat_and_docks_receive_it() {
     server::ns_emit(&app, &ch, "testMarker", json!({}));
     overlay.event("testMarker").await;
     assert!(!overlay.events.iter().any(|e| e[0] == "dockChat"));
+}
+
+#[tokio::test]
+async fn music_dock_follows_the_kick_player_and_twitch_stays_out() {
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .connect_lazy("postgres://unused:unused@127.0.0.1/unused")
+        .unwrap();
+    let (layer, io) = socketioxide::SocketIo::new_layer();
+    let app = test_support::app_with_io(pool, io);
+    let (kick, _rx) = test_support::channel("alpha", 1);
+    let (twitch, _rx2) = test_support::channel_on(Platform::Twitch, "ana", 2);
+    app.channels.insert(kick.key(), kick.clone());
+    app.channels.insert(twitch.key(), twitch.clone());
+    server::setup(&app.io, app.clone());
+    let http = test_support::HttpServer::start(axum::Router::new().layer(layer)).await;
+
+    let mut dock = SocketClient::connect(&http.url, "alpha", None).await;
+    assert_eq!(dock.event("playerStatus").await["state"], "offline");
+    assert_eq!(dock.event("audioState").await["music"], 85);
+    let query = "ch=alpha&view=overlay";
+    let mut player = SocketClient::connect_query(&http.url, query, Some("play-secret")).await;
+    let standby = SocketClient::connect_query(&http.url, query, Some("play-secret")).await;
+    assert_eq!(player.event("playbackRole").await["active"], true);
+    assert_eq!(dock.event("playerStatus").await["state"], "idle");
+
+    // Solo informa quien tiene el slot, y el reproductor no puede declararse desconectado.
+    standby
+        .emit("playerStatus", json!({"state":"paused"}))
+        .await;
+    player
+        .emit("playerStatus", json!({"state":"offline"}))
+        .await;
+    player
+        .emit("playerStatus", json!({"state":"playing"}))
+        .await;
+    assert_eq!(dock.event("playerStatus").await["state"], "playing");
+    let mut late = SocketClient::connect(&http.url, "alpha", None).await;
+    assert_eq!(late.event("playerStatus").await["state"], "playing");
+
+    // Con otro token no hay control, y el dock recibe el motivo.
+    dock.emit(
+        "panelCommand",
+        json!({"command":"pause","token":"play-secret"}),
+    )
+    .await;
+    dock.event("operationError").await;
+    dock.emit(
+        "panelCommand",
+        json!({"command":"resume","token":"panel-secret"}),
+    )
+    .await;
+    assert_eq!(player.event("playerControl").await["action"], "resume");
+    player.packet("41".into()).await;
+    assert_eq!(dock.event("playerStatus").await["state"], "offline");
+
+    // Twitch conserva su comportamiento: sin volúmenes guardados ni estado del reproductor.
+    let mut other = SocketClient::connect_query(&http.url, "tw=ana", Some("play-secret")).await;
+    other.emit("playerStatus", json!({"state":"playing"})).await;
+    other
+        .emit(
+            "panelCommand",
+            json!({"command":"pause","token":"panel-secret"}),
+        )
+        .await;
+    server::ns_emit(&app, &twitch, "testMarker", json!({}));
+    other.event("testMarker").await;
+    for name in ["audioState", "playerStatus", "playerControl"] {
+        assert!(!other.events.iter().any(|e| e[0] == name), "{name}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
+async fn music_dock_saves_volumes_and_edits_the_queue_by_id() {
+    let database = test_support::TestDatabase::new().await;
+    db::upsert_channel(&database.pool, &test_support::row("alpha", 1))
+        .await
+        .unwrap();
+    let (layer, io) = socketioxide::SocketIo::new_layer();
+    let app = test_support::app_with_io(database.pool.clone(), io);
+    let (ch, _rx) = test_support::channel("alpha", 1);
+    app.channels.insert(ch.key(), ch.clone());
+    queue::change(&ch, &app, |q| {
+        for id in ["one", "two", "three"] {
+            q.push(queue::VideoItem {
+                id: id.into(),
+                video_id: None,
+                url: Some("https://cdn.example/video.mp4".into()),
+                title: id.into(),
+                user: "viewer".into(),
+            });
+        }
+        true
+    })
+    .await
+    .unwrap();
+    server::setup(&app.io, app.clone());
+    let http = test_support::HttpServer::start(axum::Router::new().layer(layer)).await;
+    let mut dock = SocketClient::connect(&http.url, "alpha", None).await;
+    let mut player = SocketClient::connect(&http.url, "alpha", Some("play-secret")).await;
+    dock.event("audioState").await;
+    dock.event("syncQueue").await;
+    player.event("audioState").await;
+    let command = |name: &str, extra: Value| {
+        let mut data = json!({"command":name,"token":"panel-secret"});
+        data.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        data
+    };
+
+    let patch = json!({"audio":{"music":30,"voiceMuted":true}});
+    dock.emit("panelCommand", command("audio", patch)).await;
+    let heard = player.event("audioState").await;
+    assert_eq!(
+        (&heard["music"], &heard["voice"]),
+        (&json!(30), &json!(100))
+    );
+    assert_eq!(heard["voiceMuted"], true);
+    dock.event("audioState").await;
+    player.emit("playerAudio", json!({"music":55})).await;
+    assert_eq!(dock.event("audioState").await["music"], 55);
+    // Reconectar el canal con OAuth no toca lo guardado.
+    db::upsert_channel(&database.pool, &test_support::row("alpha", 1))
+        .await
+        .unwrap();
+    let saved = db::load_channel(&database.pool, Platform::Kick, "alpha")
+        .await
+        .unwrap();
+    let saved = crate::audio::AudioSettings::from_db(&saved.audio_state);
+    assert_eq!(saved, *ch.audio.read().await);
+    assert_eq!((saved.music, saved.voice_muted), (55, true));
+
+    dock.emit("panelCommand", command("removeItem", json!({"args":"two"})))
+        .await;
+    let queue = dock.event("syncQueue").await;
+    assert_eq!(queue["items"][1]["id"], "three");
+    dock.emit("panelCommand", command("skip", json!({"args":"one"})))
+        .await;
+    assert_eq!(dock.event("syncQueue").await["items"][0]["id"], "three");
+    // Un clic repetido sobre la canción que ya terminó no salta la siguiente.
+    dock.emit("panelCommand", command("skip", json!({"args":"one"})))
+        .await;
+    dock.emit("panelCommand", command("previous", json!({})))
+        .await;
+    let queue = dock.event("syncQueue").await;
+    assert_eq!(queue["items"][0]["id"], "one");
+    assert_eq!(queue["items"][1]["id"], "three");
+    database.cleanup().await;
 }
 
 #[tokio::test]
@@ -1052,6 +1202,7 @@ async fn database_persistence_oauth_and_webhook_idempotency() {
             queue_state: "{\"items\":[],\"version\":0}".into(),
             show_video: true,
             playback_token: "play-secret".into(),
+            audio_state: "{}".into(),
         };
         db::upsert_channel(&pool, &row).await.unwrap();
         let (ch, rx) = test_support::channel(slug, id as u64);
@@ -1746,6 +1897,9 @@ async fn twitch_channels_and_the_bot_account_connect_and_renew_tokens() {
     );
     assert!(page.contains("https://test.example/vsaturn.html?tw=ana#token="));
     assert!(page.contains("/dock-chat.html?tw=ana#token="));
+    // El dock de música es solo de Kick.
+    assert!(page.contains(r#"<div class="dock" hidden>"#));
+    assert!(!page.contains("dock-music.html"));
     // Twitch solo ofrece V-Saturn; Mecha Bay (solo Kick) queda oculto.
     assert!(page.contains(r#"<fieldset class="themes">"#));
     assert!(page.contains(r#"<label class="theme" hidden>"#));

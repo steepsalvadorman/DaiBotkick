@@ -1,8 +1,8 @@
 use crate::{
-    commands,
+    audio, commands,
     platform::Platform,
     queue,
-    state::{AppState, ChannelState, PlayerSlot},
+    state::{AppState, ChannelState, PlaybackState, PlayerSlot},
     tts,
 };
 use socketioxide::extract::{Data, SocketRef, TryData};
@@ -27,12 +27,17 @@ struct PingCmd {
     epoch: Option<u64>,
 }
 #[derive(serde::Deserialize)]
+struct StatusCmd {
+    state: PlaybackState,
+}
+#[derive(serde::Deserialize)]
 struct PanelCmd {
     command: String,
     args: Option<String>,
     voice: Option<String>,
     show: Option<bool>,
     index: Option<usize>,
+    audio: Option<audio::AudioPatch>,
     token: Option<String>,
 }
 
@@ -61,6 +66,7 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
                 let token = auth.ok().and_then(|a| a.token);
                 let player_ok = authorized(&ch.playback_token, token.as_deref());
                 let socket_id = socket.id.to_string();
+                let kick = ch.platform == Platform::Kick;
                 if player_ok {
                     let mut player = ch.player.lock().await;
                     if player.is_none() {
@@ -68,7 +74,9 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
                         *player = Some(PlayerSlot {
                             socket_id: socket_id.clone(),
                             epoch,
+                            status: PlaybackState::Idle,
                         });
+                        player_status(&global, &ch, PlaybackState::Idle);
                     }
                 }
                 let slot = ch.player.lock().await;
@@ -77,7 +85,19 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
                     .as_ref()
                     .filter(|p| p.socket_id == socket_id)
                     .map(|p| p.epoch);
+                let status = slot.as_ref().map(|p| p.status).unwrap_or_default();
+                if kick {
+                    // Con el lock tomado: un cambio simultáneo llega siempre después de esta copia.
+                    socket
+                        .emit("playerStatus", serde_json::json!({"state":status}))
+                        .ok();
+                }
                 drop(slot);
+                // Antes que el rol: el reproductor arranca ya con sus volúmenes guardados.
+                if kick {
+                    let audio = ch.audio.read().await;
+                    socket.emit("audioState", audio.payload()).ok();
+                }
                 socket
                     .emit(
                         "playbackRole",
@@ -121,6 +141,7 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
                                 .is_some_and(|p| p.socket_id == s.id.to_string())
                             {
                                 *player = None;
+                                player_status(&app, &ch, PlaybackState::Offline);
                                 drop(player);
                                 ns_emit(&app, &ch, "playerAvailable", serde_json::json!({}));
                             }
@@ -217,15 +238,69 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
                         },
                     );
                 }
+                // El reproductor informa su estado al dock de música y guarda los volúmenes que se
+                // cambian desde el propio overlay. Solo cuenta el socket que tiene el slot.
+                if player_ok && kick {
+                    let (sc, sg) = (ch.clone(), global.clone());
+                    socket.on(
+                        "playerStatus",
+                        move |s: SocketRef, Data(data): Data<StatusCmd>| {
+                            let (ch, app) = (sc.clone(), sg.clone());
+                            async move {
+                                let mut slot = ch.player.lock().await;
+                                let Some(player) =
+                                    slot.as_mut().filter(|p| p.socket_id == s.id.to_string())
+                                else {
+                                    return;
+                                };
+                                if data.state != PlaybackState::Offline
+                                    && data.state != player.status
+                                {
+                                    player.status = data.state;
+                                    player_status(&app, &ch, data.state);
+                                }
+                            }
+                        },
+                    );
+                    let (vc, vg) = (ch.clone(), global.clone());
+                    socket.on(
+                        "playerAudio",
+                        move |s: SocketRef, Data(patch): Data<audio::AudioPatch>| {
+                            let (ch, app) = (vc.clone(), vg.clone());
+                            async move {
+                                let owns_slot = ch
+                                    .player
+                                    .lock()
+                                    .await
+                                    .as_ref()
+                                    .is_some_and(|p| p.socket_id == s.id.to_string());
+                                if ch.cancel.is_cancelled() || !owns_slot {
+                                    return;
+                                }
+                                if let Err(e) = audio::change(&ch, &app, patch).await {
+                                    tracing::error!("[Audio][{}] {e}", ch.slug);
+                                    s.emit("operationError", "No se pudo guardar el volumen")
+                                        .ok();
+                                }
+                            }
+                        },
+                    );
+                }
                 let (pc, pg) = (ch.clone(), global.clone());
                 socket.on(
                     "panelCommand",
                     move |s: SocketRef, Data(data): Data<PanelCmd>| {
                         let (ch, app) = (pc.clone(), pg.clone());
                         async move {
-                            if ch.cancel.is_cancelled()
-                                || !authorized(&ch.panel_token, data.token.as_deref())
-                            {
+                            if ch.cancel.is_cancelled() {
+                                return;
+                            }
+                            if !authorized(&ch.panel_token, data.token.as_deref()) {
+                                s.emit(
+                                    "operationError",
+                                    "Panel no autorizado. Copia de nuevo la URL del dock.",
+                                )
+                                .ok();
                                 return;
                             }
                             let result = match data.command.as_str() {
@@ -247,11 +322,45 @@ pub fn setup(io: &socketioxide::SocketIo, global: Arc<AppState>) {
                                 }
                                 "skip" => {
                                     queue::change(&ch, &app, |q| {
-                                        if q.items.is_empty() {
-                                            return false;
+                                        // Con el ID, un clic justo al terminar la canción no se
+                                        // salta también la siguiente.
+                                        let current = q.items.first().is_some_and(|head| {
+                                            data.args.as_ref().is_none_or(|id| *id == head.id)
+                                        });
+                                        if current {
+                                            q.advance();
                                         }
-                                        q.advance();
-                                        true
+                                        current
+                                    })
+                                    .await
+                                }
+                                "previous" => {
+                                    queue::change(&ch, &app, |q| q.previous_if(q.version)).await
+                                }
+                                "pause" | "resume" if ch.platform == Platform::Kick => {
+                                    // Solo obedece el overlay que tiene el slot de reproducción.
+                                    ns_emit(
+                                        &app,
+                                        &ch,
+                                        "playerControl",
+                                        serde_json::json!({"action":data.command}),
+                                    );
+                                    Ok(true)
+                                }
+                                "audio" => {
+                                    audio::change(&ch, &app, data.audio.unwrap_or_default()).await
+                                }
+                                // Por ID: la cola puede haber avanzado mientras el streamer elegía.
+                                "removeItem" => {
+                                    queue::change(&ch, &app, |q| {
+                                        let index = q
+                                            .items
+                                            .iter()
+                                            .position(|item| Some(&item.id) == data.args.as_ref());
+                                        if let Some(index) = index {
+                                            q.remove(index);
+                                        }
+                                        index.is_some()
                                     })
                                     .await
                                 }
@@ -340,6 +449,17 @@ fn is_overlay(query: &str) -> bool {
 /// Sala de los docks de un canal. `#` no aparece en slugs ni logins, así que no choca con otra.
 fn dock_room(key: &str) -> String {
     format!("{key}#dock")
+}
+
+/// Avisa a los docks de un canal de Kick qué hace su reproductor.
+fn player_status(global: &AppState, ch: &ChannelState, state: PlaybackState) {
+    if ch.platform == Platform::Kick {
+        global
+            .io
+            .to(dock_room(&ch.key()))
+            .emit("playerStatus", serde_json::json!({"state":state}))
+            .ok();
+    }
 }
 
 /// Envía un mensaje al chat de los docks del canal.

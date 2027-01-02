@@ -193,6 +193,7 @@ async fn connect_channel(
         queue_state: r#"{"items":[],"version":0}"#.into(),
         show_video: true,
         playback_token: uuid::Uuid::new_v4().to_string(),
+        audio_state: "{}".into(),
     };
     db::upsert_channel(&app.db, &row).await.map_err(|e| {
         tracing::error!("[Twitch][Auth] No se pudo guardar el canal: {e}");
@@ -218,6 +219,8 @@ async fn connect_channel(
         &format!("{base}/vsaturn.html?tw={login}#token={playback_token}"),
         &format!("{base}/dock-chat.html?tw={login}#token={panel_token}"),
         &format!("{base}/dock-stream.html?tw={login}#token={panel_token}"),
+        // El dock de música es solo de Kick.
+        "",
     ))
 }
 

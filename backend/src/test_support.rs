@@ -117,6 +117,7 @@ pub fn row(slug: &str, id: i64) -> crate::db::ChannelRow {
         queue_state: "{\"items\":[],\"version\":0}".into(),
         show_video: true,
         playback_token: "play-secret".into(),
+        audio_state: "{}".into(),
     }
 }
 
@@ -186,6 +187,7 @@ pub fn channel_on(
             player: Mutex::new(None),
             player_epoch: AtomicU64::new(0),
             show_video: AtomicBool::new(true),
+            audio: RwLock::new(Default::default()),
             live_since: RwLock::new(None),
             recent_sent: Mutex::new(std::collections::VecDeque::new()),
             last_chat_send: Mutex::new(None),

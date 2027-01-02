@@ -92,6 +92,12 @@
     let myEpoch = null, pongTimer = null;
     let player = null, retry, loadWatch, generation = 0, apiPromise;
     let musicShown = true, musicVolume = 85, ttsVolume = 100;
+    // Solo Kick: volúmenes guardados en el canal y estado para el dock de música (dock-music.html).
+    let musicMuted = false, voiceMuted = false, duck = false;
+    let reported = null, audioSave = null, audioPatch = {};
+    // Con una voz o una alerta sonando, la música baja al 25 % de su volumen y luego vuelve.
+    const DUCK_LEVEL = 0.25;
+    let duckLevel = 1, duckTimer = null;
     let mediaReady = false, paused = false, actuallyPlaying = false, canGoBack = false, trackCount = 0;
     // Posición del video actual, para retomarlo si OBS recarga la fuente.
     const resumeKey = `daibot:resume:${twitchChannel ? 'twitch:' : ''}${channel}`;
@@ -134,6 +140,15 @@
         const themed = pauseIcon.getAttribute(paused ? 'data-play' : 'data-pause');
         pauseIcon.setAttribute('d', themed || (paused ? 'M7 4l14 8-14 8Z' : 'M6 5h4v14H6Zm8 0h4v14h-4Z'));
         syncIsland();
+        reportStatus(paused ? 'paused' : actuallyPlaying ? 'playing' : 'loading', usable);
+    }
+    /** Informa al dock de música, solo cuando cambia lo que hace el reproductor. */
+    function reportStatus(state, usable) {
+        if (twitchChannel || !active || !socket.connected) return;
+        const next = usable ? state : queue.length ? 'loading' : 'idle';
+        if (next === reported) return;
+        reported = next;
+        socket.emit('playerStatus', { state: next });
     }
     let islandHover = false;
     let islandPinned = false;
@@ -186,11 +201,19 @@
     }
     el('music-pause').addEventListener('click', () => {
         if (el('music-pause').disabled) return;
-        if (paused) { resumeMedia(); return; }
+        if (paused) resumeMedia(); else pauseMedia();
+    });
+    function pauseMedia() {
         paused = true; actuallyPlaying = false;
         if (queue[0]?.videoId) player.pauseVideo();
         else direct.pause();
         updateTransport();
+    }
+    // Pausa pedida desde el dock de música. Lleva la acción y no un «alternar»: un doble clic no la deshace.
+    socket.on('playerControl', data => {
+        if (!active || el('music-pause').disabled) return;
+        if (data?.action === 'pause' && !paused) pauseMedia();
+        else if (data?.action === 'resume' && paused) resumeMedia();
     });
     el('music-restart').addEventListener('click', () => {
         if (el('music-restart').disabled) return;
@@ -257,23 +280,64 @@
             notify('Volumen inválido: utiliza un valor entre 0 y 100.');
             return;
         }
-        musicVolume = value;
+        musicVolume = value; musicMuted = false;
         el('volume-value').textContent = `${value}%`;
-        direct.volume = value / 100;
-        applyEmbedVolume();
+        applyMusicVolume();
+        saveAudio({ music: value, musicMuted: false });
     });
-    function applyEmbedVolume() {
-        player?.setVolume(musicVolume);
+    function applyMusicVolume() {
+        const level = musicMuted ? 0 : musicVolume * duckLevel;
+        direct.volume = level / 100;
+        // El reproductor de YouTube no tiene setVolume hasta que termina de cargar; onReady lo aplica.
+        player?.setVolume?.(Math.round(level));
     }
+    const voiceLevel = () => (voiceMuted ? 0 : ttsVolume / 100);
+    function applyVoiceVolume() {
+        if (speech) speech.volume = voiceLevel();
+        if (jingle?.pause) jingle.volume = voiceLevel();
+    }
+    /** Lleva la música a su nivel por pasos cortos, para que no salte de golpe. */
+    function updateDuck() {
+        clearTimeout(duckTimer);
+        const target = duck && (speech || jingle) && voiceLevel() > 0 ? DUCK_LEVEL : 1;
+        if (duckLevel === target) return;
+        const step = target < duckLevel ? 0.15 : 0.05;
+        duckLevel = Math.abs(target - duckLevel) <= step ? target : duckLevel + Math.sign(target - duckLevel) * step;
+        applyMusicVolume();
+        if (duckLevel !== target) duckTimer = setTimeout(updateDuck, 50);
+    }
+    /** Guarda en el canal lo que se ajusta desde el overlay; agrupa los pasos del deslizador. */
+    function saveAudio(patch) {
+        if (twitchChannel || !active) return;
+        Object.assign(audioPatch, patch);
+        clearTimeout(audioSave);
+        audioSave = setTimeout(() => {
+            const changes = audioPatch;
+            audioSave = null; audioPatch = {};
+            if (active && socket.connected) socket.emit('playerAudio', changes);
+        }, 300);
+    }
+    socket.on('audioState', data => {
+        const valid = value => Number.isInteger(value) && value >= 0 && value <= 100;
+        // Con un cambio propio sin guardar, esta copia ya es vieja: el servidor responderá con la nueva.
+        if (audioSave || !valid(data?.music) || !valid(data.voice)) return;
+        musicVolume = data.music; ttsVolume = data.voice;
+        musicMuted = data.musicMuted === true; voiceMuted = data.voiceMuted === true; duck = data.duck === true;
+        el('music-volume').value = String(musicVolume); el('tts-volume').value = String(ttsVolume);
+        el('volume-value').textContent = musicMuted ? 'Silencio' : `${musicVolume}%`;
+        el('tts-volume-value').textContent = voiceMuted ? 'Silencio' : `${ttsVolume}%`;
+        applyMusicVolume(); applyVoiceVolume(); updateDuck();
+    });
     el('tts-volume').addEventListener('input', event => {
         const value = Number(event.target.value);
         if (!Number.isFinite(value) || value < 0 || value > 100) {
             notify('Volumen inválido: utiliza un valor entre 0 y 100.');
             return;
         }
-        ttsVolume = value;
+        ttsVolume = value; voiceMuted = false;
         el('tts-volume-value').textContent = `${value}%`;
-        if (speech) speech.volume = value / 100;
+        applyVoiceVolume(); updateDuck();
+        saveAudio({ voice: value, voiceMuted: false });
     });
     function renderQueue() {
         const list = el('queue-list');
@@ -386,7 +450,7 @@
                             if (run !== generation) return;
                             mediaReady = true;
                             updateTransport();
-                            applyEmbedVolume();
+                            applyMusicVolume();
                             preferYouTubeQuality(event.target);
                             if (resumeAt) { event.target.seekTo(resumeAt, true); resumeAt = 0; }
                             if (!paused && !bingoLive()) event.target.playVideo();
@@ -397,7 +461,7 @@
                                 preferYouTubeQuality(event.target);
                             }
                             actuallyPlaying = event.data === YT.PlayerState.PLAYING;
-                            if (actuallyPlaying) { paused = false; notify(''); applyEmbedVolume(); }
+                            if (actuallyPlaying) { paused = false; notify(''); applyMusicVolume(); }
                             if (event.data === YT.PlayerState.PAUSED) paused = true;
                             updateTransport();
                             if (event.data === YT.PlayerState.ENDED) finish(item.id);
@@ -421,7 +485,7 @@
                 }, 20000);
             } catch (error) { if (run === generation) { notify(error.message); finish(item.id); } }
         } else if (item.url) {
-            youtube.style.display = 'none'; direct.style.display = 'block'; direct.src = item.url; direct.volume = musicVolume / 100;
+            youtube.style.display = 'none'; direct.style.display = 'block'; direct.src = item.url; applyMusicVolume();
             if (resumeAt) { const at = resumeAt; resumeAt = 0; direct.onloadedmetadata = () => { direct.onloadedmetadata = null; direct.currentTime = at; }; }
             mediaReady = true; updateTransport();
             direct.onended = direct.onerror = () => finish(item.id);
@@ -442,7 +506,7 @@
         document.querySelectorAll('.kick-channel-url').forEach(node => { node.textContent = config.channel_url || config.kick_url || `${platformHost}/${channel}`; });
     });
     socket.on('playbackRole', data => {
-        active = Boolean(data.active);
+        active = Boolean(data.active); reported = null;
         myEpoch = active ? data.epoch ?? null : null;
         if (!active) { stop(); stopSpeech(); notify(token ? '' : 'Vista pública. Usa la URL privada de OBS para reproducir.'); }
         else { notify(''); playHead(); } display();
@@ -621,13 +685,13 @@
     let jingle = null, jingleFile = true, audioContext = null;
     function jingleDone(token) {
         if (jingle !== token) return;
-        jingle = null; playSpeech();
+        jingle = null; playSpeech(); updateDuck();
     }
     function playJingle() {
         if (!active || jingle) return;
         if (!jingleFile) { synthJingle(); return; }
-        const audio = new Audio('/sounds/alert.mp3'); jingle = audio; audio.volume = ttsVolume / 100;
-        const fallback = () => { if (jingle !== audio) return; jingleFile = false; jingle = null; synthJingle(); };
+        const audio = new Audio('/sounds/alert.mp3'); jingle = audio; audio.volume = voiceLevel(); updateDuck();
+        const fallback = () => { if (jingle !== audio) return; jingleFile = false; jingle = null; synthJingle(); updateDuck(); };
         audio.onended = () => jingleDone(audio);
         audio.onerror = fallback;
         audio.play().catch(error => {
@@ -642,10 +706,10 @@
         if (!Context) return;
         audioContext ||= new Context();
         audioContext.resume?.();
-        const token = {}; jingle = token;
+        const token = {}; jingle = token; updateDuck();
         const now = audioContext.currentTime + 0.05;
         const master = audioContext.createGain();
-        master.gain.value = 0.35 * (ttsVolume / 100);
+        master.gain.value = 0.35 * voiceLevel();
         master.connect(audioContext.destination);
         [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, index) => {
             const start = now + index * 0.11;
@@ -751,15 +815,15 @@
         if (speech) { speech.onended = speech.onerror = null; speech.pause(); speech.src = ''; }
         speech = null; speeches.length = 0;
         if (jingle?.pause) { jingle.onended = jingle.onerror = null; jingle.pause(); }
-        jingle = null;
+        jingle = null; updateDuck();
     }
     function playSpeech() {
         if (speech || jingle || !active || !speeches.length) return;
-        const audio = new Audio(`data:audio/mp3;base64,${speeches.shift()}`); speech = audio; audio.volume = ttsVolume / 100;
+        const audio = new Audio(`data:audio/mp3;base64,${speeches.shift()}`); speech = audio; audio.volume = voiceLevel(); updateDuck();
         const complete = () => {
             if (speech !== audio) return;
             clearTimeout(speechTimer); audio.onended = audio.onerror = null; audio.pause(); audio.src = '';
-            speech = null; playSpeech();
+            speech = null; playSpeech(); updateDuck();
         };
         audio.onended = audio.onerror = complete; speechTimer = setTimeout(complete, 90000);
         audio.play().catch(() => { notify('TTS bloqueado. Interactúa con la fuente de OBS.'); complete(); });

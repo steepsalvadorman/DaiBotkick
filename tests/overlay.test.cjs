@@ -22,10 +22,10 @@ function overlay(hash = '#token=private', search = '?ch=alpha', options = {}) {
     }
     const elements = new Map();
     const get = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
-    const handlers = {}, emitted = [], audios = [], players = [], calls = [], windowListeners = {};
+    const handlers = {}, emitted = [], reports = [], audios = [], players = [], calls = [], windowListeners = {};
     let timerId = 0, intervalCallback;
     const timers = new Map();
-    const socket = { connected: true, on(name, callback) { handlers[name] = callback; }, emit(...args) { emitted.push(args); }, disconnect() { calls.push('disconnect'); }, connect() { calls.push('connect'); } };
+    const socket = { connected: true, on(name, callback) { handlers[name] = callback; }, emit(...args) { (['playerStatus', 'playerAudio'].includes(args[0]) ? reports : emitted).push(args); }, disconnect() { calls.push('disconnect'); }, connect() { calls.push('connect'); } };
     const context = {
         document: { body: new Element(), head: new Element(), getElementById: id => get(id), createElement: () => new Element(), createTextNode: text => ({ textContent: text }), querySelectorAll: selector => selector === '.tip' ? options.tips || [] : [] },
         location: { hash, search, origin: 'https://bot.example', pathname: options.pathname ?? '/pixel.html', replace(url) { context.redirectedTo = url; } },
@@ -41,7 +41,7 @@ function overlay(hash = '#token=private', search = '?ch=alpha', options = {}) {
     };
     context.window = context;
     vm.runInNewContext(fs.readFileSync(__dirname + '/../overlay/app.js', 'utf8'), context);
-    return { handlers, emitted, audios, players, get, context, timers, calls, socket, windowListeners, intervalCallback: () => intervalCallback };
+    return { handlers, emitted, reports, audios, players, get, context, timers, calls, socket, windowListeners, intervalCallback: () => intervalCallback };
 }
 const item = (id, url = 'https://cdn.example/video.mp4') => ({ id, title: '<img src=x onerror=alert(1)>', user: 'viewer', url });
 
@@ -302,6 +302,71 @@ test('voice volume is controlled separately from music volume', () => {
         assert.match(html, /id="tts-volume" type="range" min="0" max="100" value="100"/, page);
         assert.match(html, /id="tts-volume-value" for="tts-volume">100%</, page);
     }
+});
+const audioState = extra => ({ music: 80, voice: 90, musicMuted: false, voiceMuted: false, duck: true, ...extra });
+const runTimers = app => { for (let n = 0; n < 100 && app.timers.size; n++) { const [id, fn] = [...app.timers].at(-1); app.timers.delete(id); fn(); } };
+test('volumes saved on the channel survive a reload and follow the music dock', () => {
+    const app = overlay();
+    app.handlers.audioState(audioState({ music: 40, voice: 30 }));
+    app.handlers.playbackRole({ active: true });
+    app.handlers.syncQueue({ items: [item('one')], version: 1 });
+    const video = app.get('direct-video');
+    assert.equal(video.volume, 0.4);
+    assert.equal(app.get('music-volume').value, '40');
+    assert.equal(app.get('tts-volume-value').textContent, '30%');
+    app.handlers.speak({ audioBase64: 'AAAA' });
+    assert.equal(app.audios[0].volume, 0.3);
+    const source = video.src;
+    app.handlers.audioState(audioState({ musicMuted: true, voiceMuted: true }));
+    assert.equal(video.volume, 0); assert.equal(app.audios[0].volume, 0);
+    assert.equal(video.src, source); assert.equal(video.paused, false);
+    assert.equal(app.get('volume-value').textContent, 'Silencio');
+    app.handlers.audioState({ music: 300, voice: 10 }); app.handlers.audioState(null);
+    assert.equal(video.volume, 0);
+    assert.equal(app.reports.filter(([name]) => name === 'playerAudio').length, 0);
+});
+test('music ducks while voices play and returns to its volume afterwards', () => {
+    const app = overlay(); app.handlers.playbackRole({ active: true });
+    app.handlers.syncQueue({ items: [item('one')], version: 1 });
+    const video = app.get('direct-video');
+    const settle = () => { for (let n = 0; n < 40; n++) for (const [id, fn] of [...app.timers]) if (/duckLevel/.test(fn)) { app.timers.delete(id); fn(); } };
+    app.handlers.audioState(audioState());
+    app.handlers.speak({ audioBase64: 'AAAA' }); app.handlers.speak({ audioBase64: 'BBBB' });
+    assert.ok(video.volume < 0.8 && video.volume > 0.2);
+    settle(); assert.equal(video.volume, 0.2);
+    app.audios[0].onended(); settle(); assert.equal(video.volume, 0.2);
+    app.audios[1].onended(); settle(); assert.equal(video.volume, 0.8);
+    app.handlers.audioState(audioState({ duck: false }));
+    app.handlers.speak({ audioBase64: 'CCCC' }); settle(); assert.equal(video.volume, 0.8);
+    app.handlers.audioState(audioState()); settle(); assert.equal(video.volume, 0.2);
+    app.handlers.audioState(audioState({ voiceMuted: true })); settle(); assert.equal(video.volume, 0.8);
+});
+test('the music dock pauses and resumes only the active Kick player, which reports its state', async () => {
+    const app = overlay(); const states = () => app.reports.map(([, data]) => data.state);
+    app.handlers.playbackRole({ active: true });
+    app.handlers.syncQueue({ items: [item('one')], version: 1 });
+    const video = app.get('direct-video'); video.onplaying();
+    assert.deepEqual(states(), ['idle', 'loading', 'playing']);
+    app.handlers.playerControl({ action: 'pause' }); app.handlers.playerControl({ action: 'pause' });
+    assert.equal(video.paused, true); assert.equal(states().at(-1), 'paused');
+    app.handlers.playerControl({ action: 'resume' }); video.onplaying();
+    assert.equal(video.paused, false); assert.equal(states().at(-1), 'playing');
+    const idle = overlay(''); idle.handlers.playerControl({ action: 'pause' });
+    assert.equal(idle.reports.length, 0);
+    const twitch = overlay('#token=private', '?tw=ana', { pathname: '/vsaturn.html' });
+    twitch.handlers.playbackRole({ active: true });
+    twitch.handlers.syncQueue({ items: [item('one')], version: 1 });
+    twitch.get('music-volume').listeners.input({ target: { value: '20' } }); runTimers(twitch);
+    assert.equal(twitch.reports.length, 0);
+});
+test('volume changed inside the overlay is saved once after the slider stops', () => {
+    const app = overlay(); app.handlers.playbackRole({ active: true });
+    for (const value of ['50', '40', '35']) app.get('music-volume').listeners.input({ target: { value } });
+    app.handlers.audioState(audioState({ music: 50 }));
+    assert.equal(app.get('direct-video').volume, 0.35);
+    runTimers(app);
+    const saved = app.reports.filter(([name]) => name === 'playerAudio');
+    assert.equal(JSON.stringify(saved), JSON.stringify([['playerAudio', { music: 35, musicMuted: false }]]));
 });
 test('overlay starts with useful defaults and an empty chat until messages arrive', () => {
     const app = overlay();

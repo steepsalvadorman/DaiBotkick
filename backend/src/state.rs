@@ -35,6 +35,21 @@ pub struct GlobalConfig {
 pub struct PlayerSlot {
     pub socket_id: String,
     pub epoch: u64,
+    /// Lo último que informó el reproductor, para los docks que se abren después.
+    pub status: PlaybackState,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PlaybackState {
+    /// Ningún overlay tiene el slot de reproducción.
+    #[default]
+    Offline,
+    /// Overlay conectado, sin canción cargada.
+    Idle,
+    Loading,
+    Playing,
+    Paused,
 }
 
 /// Estado de un canal específico (un streamer).
@@ -68,6 +83,8 @@ pub struct ChannelState {
     /// Contador monótono de asignaciones del slot; nunca se reinicia aunque el slot quede libre.
     pub player_epoch: AtomicU64,
     pub show_video: std::sync::atomic::AtomicBool,
+    /// Volúmenes del overlay; solo se usan en los canales de Kick.
+    pub audio: RwLock<crate::audio::AudioSettings>,
     pub live_since: RwLock<Option<chrono::DateTime<chrono::Utc>>>,
     /// Último envío del bot al chat de Twitch, para espaciar los mensajes; Kick no lo usa.
     pub last_chat_send: Mutex<Option<std::time::Instant>>,

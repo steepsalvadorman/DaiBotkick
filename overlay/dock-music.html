@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>DaiBot · Música</title>
+<link rel="icon" href="/daibot.svg">
+<link rel="stylesheet" href="dock.css">
+</head>
+<body>
+<header>
+  <img src="/daibot.svg" alt="">
+  <h1>Música · <span id="channel"></span></h1>
+  <span id="dot" class="dot" title="Conexión"></span>
+</header>
+<div id="notice" class="notice" role="status"></div>
+<main class="form">
+  <section aria-label="Canción actual">
+    <div class="now">
+      <b id="now-title">Conectando…</b>
+      <span id="now-info"></span>
+    </div>
+    <div class="transport">
+      <button id="previous" type="button" disabled>Anterior</button>
+      <button id="pause" class="primary" type="button" disabled>Pausar</button>
+      <button id="skip" type="button" disabled>Siguiente</button>
+    </div>
+  </section>
+
+  <section class="mixer" aria-label="Volumen">
+    <div class="channel-strip">
+      <label for="music">Música <output id="music-value" for="music">–</output></label>
+      <input id="music" type="range" min="0" max="100" disabled>
+      <button id="music-mute" type="button" aria-pressed="false" disabled>Silenciar</button>
+    </div>
+    <div class="channel-strip">
+      <label for="voice">Voces y alertas <output id="voice-value" for="voice">–</output></label>
+      <input id="voice" type="range" min="0" max="100" disabled>
+      <button id="voice-mute" type="button" aria-pressed="false" disabled>Silenciar</button>
+    </div>
+    <label class="check"><input type="checkbox" id="duck" disabled> Bajar la música cuando suena una voz</label>
+  </section>
+
+  <section aria-label="Cola">
+    <h2>En cola <small id="queue-count"></small></h2>
+    <ul id="queue" class="queue"></ul>
+  </section>
+</main>
+<script src="/sio.js"></script>
+<script src="dock.js"></script>
+<script>
+(function () {
+    const { token, $, notice, ready } = window.Dock;
+    if (window.Dock.isTwitch) { notice('El panel de música solo está disponible para canales de Kick.', true); return; }
+    if (!ready) return;
+
+    const SEND_EVERY_MS = 150;
+    let items = null, hasPrevious = false, player = 'offline', audio = null;
+    const socket = io({ query: Dock.socketQuery, reconnectionDelayMax: 10000 });
+    const command = (name, extra) => socket.emit('panelCommand', { command: name, token, ...extra });
+
+    function render() {
+        const online = socket.connected && items !== null;
+        const head = items?.[0];
+        $('now-title').textContent = !online ? 'Conectando…' : head ? head.title || 'Sin título' : 'No hay música en cola';
+        const state = { offline: 'El overlay no está abierto en OBS', loading: 'Cargando', playing: 'Sonando', paused: 'En pausa' }[player];
+        $('now-info').textContent = !online ? '' : player === 'offline' ? state
+            : head ? [state, `pedida por ${head.user || 'Anónimo'}`].filter(Boolean).join(' · ') : 'Pide una canción con !play en el chat';
+        $('pause').textContent = player === 'paused' ? 'Reanudar' : 'Pausar';
+        $('pause').disabled = !online || !head || !['playing', 'paused'].includes(player);
+        $('previous').disabled = !online || !hasPrevious;
+        $('skip').disabled = !online || !head;
+
+        const waiting = (items || []).slice(1);
+        $('queue-count').textContent = waiting.length ? String(waiting.length) : '';
+        $('queue').replaceChildren(...waiting.map(item => {
+            const row = document.createElement('li'), text = document.createElement('div');
+            const title = document.createElement('b'), user = document.createElement('span'), remove = document.createElement('button');
+            title.textContent = item.title || 'Sin título'; title.title = title.textContent;
+            user.textContent = item.user || 'Anónimo';
+            remove.type = 'button'; remove.textContent = 'Quitar'; remove.disabled = !online;
+            remove.setAttribute('aria-label', `Quitar ${title.textContent}`);
+            remove.addEventListener('click', () => { remove.disabled = true; command('removeItem', { args: item.id }); });
+            text.append(title, user); row.append(text, remove);
+            return row;
+        }));
+        if (online && !waiting.length) {
+            const empty = document.createElement('li'); empty.className = 'none'; empty.textContent = 'No hay más canciones.';
+            $('queue').append(empty);
+        }
+    }
+
+    function renderAudio() {
+        const online = socket.connected && audio !== null;
+        for (const name of ['music', 'voice']) {
+            const muted = audio?.[`${name}Muted`] === true;
+            $(name).disabled = $(`${name}-mute`).disabled = !online;
+            if (!audio) continue;
+            $(name).value = audio[name];
+            $(`${name}-value`).textContent = muted ? 'Silencio' : `${audio[name]} %`;
+            $(`${name}-mute`).textContent = muted ? 'Activar' : 'Silenciar';
+            $(`${name}-mute`).setAttribute('aria-pressed', String(muted));
+        }
+        $('duck').disabled = !online;
+        if (audio) $('duck').checked = audio.duck;
+    }
+
+    // El deslizador se oye mientras se mueve, pero envía como mucho un cambio cada 150 ms.
+    let patch = null, sendTimer = null, changedAt = 0, latest = null, settle = null;
+    function flush() {
+        sendTimer = null;
+        if (!patch) return;
+        command('audio', { audio: patch }); patch = null;
+        sendTimer = setTimeout(flush, SEND_EVERY_MS);
+    }
+    function applyLatest() {
+        if (!latest || !socket.connected) return;
+        audio = latest; renderAudio();
+    }
+    function change(values) {
+        audio = { ...audio, ...values }; changedAt = Date.now();
+        patch = { ...patch, ...values };
+        renderAudio();
+        if (!sendTimer) flush();
+    }
+    for (const name of ['music', 'voice']) {
+        $(name).addEventListener('input', () => change({ [name]: Number($(name).value), [`${name}Muted`]: false }));
+        $(`${name}-mute`).addEventListener('click', () => change({ [`${name}Muted`]: !audio[`${name}Muted`] }));
+    }
+    $('duck').addEventListener('change', () => change({ duck: $('duck').checked }));
+
+    $('pause').addEventListener('click', () => command(player === 'paused' ? 'resume' : 'pause'));
+    $('previous').addEventListener('click', () => { $('previous').disabled = true; command('previous'); });
+    $('skip').addEventListener('click', () => { $('skip').disabled = true; command('skip', { args: items[0].id }); });
+
+    socket.on('connect', () => {
+        $('dot').className = 'dot on'; $('dot').title = 'Conectado'; notice('');
+        // No cambia nada: si el token del panel ya no vale, el servidor responde con el aviso.
+        command('check');
+    });
+    socket.on('disconnect', () => {
+        $('dot').className = 'dot'; $('dot').title = 'Desconectado';
+        items = null; audio = null; latest = null; patch = null; player = 'offline';
+        render(); renderAudio();
+    });
+    socket.on('connect_error', () => { $('dot').className = 'dot err'; notice('Sin conexión con DaiBot. Reintentando…'); });
+    socket.on('channelError', message => notice(String(message), true));
+    socket.on('operationError', message => { notice(String(message), true); render(); applyLatest(); });
+    socket.on('syncQueue', data => {
+        if (!Array.isArray(data?.items)) return;
+        items = data.items; hasPrevious = data.previous === true; render();
+    });
+    socket.on('playerStatus', data => { player = String(data?.state || 'offline'); render(); });
+    socket.on('audioState', data => {
+        if (!data) return;
+        latest = data;
+        // Mientras se mueve un deslizador, la respuesta a un paso anterior lo haría saltar atrás:
+        // se aplica la última cuando lleva medio segundo quieto.
+        clearTimeout(settle);
+        settle = setTimeout(applyLatest, Math.max(0, changedAt + 500 - Date.now()));
+    });
+    render();
+})();
+</script>
+</body>
+</html>

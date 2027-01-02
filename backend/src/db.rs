@@ -1,7 +1,7 @@
 use crate::platform::Platform;
 use sqlx::PgPool;
 
-const COLUMNS: &str = "platform, slug, broadcaster_user_id, chatroom_id, access_token, refresh_token, token_expires, panel_token, cmd_discord, cmd_redes, cmd_pc, cmd_horario, follow_goal, queue_state, show_video, playback_token";
+const COLUMNS: &str = "platform, slug, broadcaster_user_id, chatroom_id, access_token, refresh_token, token_expires, panel_token, cmd_discord, cmd_redes, cmd_pc, cmd_horario, follow_goal, queue_state, show_video, playback_token, audio_state";
 
 #[derive(sqlx::FromRow, Clone)]
 pub struct ChannelRow {
@@ -22,6 +22,8 @@ pub struct ChannelRow {
     pub queue_state: String,
     pub show_video: bool,
     pub playback_token: String,
+    /// JSON de `audio::AudioSettings`.
+    pub audio_state: String,
 }
 
 pub async fn run_migrations(pool: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
